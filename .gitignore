@@ -1,0 +1,39 @@
+# Patterns here match at any depth, so "venv/" also covers task-tracker/venv/.
+# task-tracker/.gitignore still applies to its own subtree; the two stack.
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+ENV/
+
+# Secrets — never commit. Share .env.example instead.
+.env
+.env.local
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging
+*.egg-info/
+dist/
+build/
+
+# Claude Code personal settings (hardcoded machine paths; regenerates itself).
+# .claude/settings.json is the shareable one and stays tracked.
+.claude/settings.local.json
+
+# Editor config — delete this line if you'd rather track VS Code settings.
+.vscode/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
+
+*.log

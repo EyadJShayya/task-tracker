@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task board</title>
+    <style>
+        :root {
+            --bg: #f4f5f7;
+            --surface: #ffffff;
+            --border: #e1e4e8;
+            --text: #1f2328;
+            --text-muted: #6a737d;
+            --accent: #0779e4;
+            --header-bg: #2b2f33;
+            --lane: #ebecf0;
+            --radius: 8px;
+            --gap: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        header {
+            background: var(--header-bg);
+            color: #fff;
+            padding: 24px 0;
+            border-bottom: var(--accent) 3px solid;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Title left, New Task right; wraps rather than squashing on narrow
+           screens. */
+        .header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 32px 0 16px;
+        }
+
+        /* ---- Board ---- */
+        /* One lane per status: single column on small screens, three on desktop. */
+        #task-list {
+            list-style: none;
+            margin: 0 0 48px;
+            padding: 0;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: var(--gap);
+            align-items: start;
+        }
+
+        @media (min-width: 900px) {
+            #task-list {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        /* ---- Columns (lanes) ---- */
+        .column {
+            background: var(--lane);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 12px;
+        }
+
+        .column-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .column-title {
+            margin: 0;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+        }
+
+        .column-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: #dfe3e8;
+            border-radius: 10px;
+            padding: 2px 8px;
+        }
+
+        /* min-height keeps an empty lane visible as a lane. */
+        .column-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+            align-content: start;
+            min-height: 64px;
+        }
+
+        .column-empty {
+            font-size: 13px;
+            color: var(--text-muted);
+            border: 1px dashed #cfd4da;
+            border-radius: var(--radius);
+            padding: 16px;
+            text-align: center;
+        }
+
+        /* ---- Cards ---- */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 12px;
+            box-shadow: 0 1px 2px rgba(27, 31, 35, 0.06);
+            transition: box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .card:hover {
+            border-color: #cfd4da;
+            box-shadow: 0 3px 8px rgba(27, 31, 35, 0.1);
+        }
+
+        .task-title {
+            margin: 0;
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .task-meta {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .card-footer .task-meta {
+            margin: 0;
+        }
+
+        /* Pushed to the right of the badge/assignee pair. */
+        .card-edit {
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-muted);
+            margin-left: auto;
+            padding: 2px 10px;
+        }
+
+        .card-edit:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* ---- Drag and drop ---- */
+        /* Native HTML5 DnD: cards are the drag sources, lanes are the drop zones. */
+        .card[draggable="true"] {
+            cursor: grab;
+        }
+
+        .card.is-dragging {
+            cursor: grabbing;
+            opacity: 0.45;
+            border-color: var(--accent);
+        }
+
+        .column.is-drop-target {
+            border-color: var(--accent);
+            box-shadow: inset 0 0 0 2px var(--accent);
+        }
+
+        /* ---- Priority badge ---- */
+        .badge {
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            border-radius: 10px;
+            padding: 2px 8px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .badge--high   { background: #fdecea; color: #b3261e; border-color: #f5c6c2; }
+        .badge--medium { background: #fff5e0; color: #8a5a00; border-color: #f2dfae; }
+        .badge--low    { background: #eaf4ec; color: #1e6b33; border-color: #c4e2cc; }
+
+        /* ---- Error state ---- */
+        .board-error {
+            grid-column: 1 / -1;
+            background: #fdecea;
+            border: 1px solid #f5c6c2;
+            border-radius: var(--radius);
+            color: #8a1c15;
+            padding: 16px;
+        }
+
+        .board-error p {
+            margin: 0 0 12px;
+        }
+
+        .board-retry {
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+            background: var(--surface);
+            border: 1px solid #d9a5a0;
+            border-radius: 6px;
+            color: #8a1c15;
+            padding: 6px 14px;
+        }
+
+        .board-retry:hover {
+            background: #fff6f5;
+        }
+
+        /* Move failures report here so they do not replace the board the way
+           .board-error does — the cards stay on screen, reverted. */
+        .board-notice {
+            background: #fdecea;
+            border: 1px solid #f5c6c2;
+            border-radius: var(--radius);
+            color: #8a1c15;
+            font-size: 14px;
+            margin: 0 0 16px;
+            padding: 12px 16px;
+        }
+
+        /* ---- Loading skeleton ---- */
+        /* Built by renderSkeleton(); the placeholder cards are aria-hidden
+           and the board carries aria-busy while they are on screen. */
+        .skeleton {
+            pointer-events: none;
+        }
+
+        .skeleton-line {
+            display: block;
+            height: 12px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            background-color: #e9ecef;
+            background-image: linear-gradient(90deg, #e9ecef 0%, #f4f6f8 50%, #e9ecef 100%);
+            background-size: 200% 100%;
+            animation: skeleton-shimmer 1.4s ease-in-out infinite;
+        }
+
+        .skeleton-line:last-child {
+            margin-bottom: 0;
+        }
+
+        .skeleton-line--title {
+            height: 16px;
+            width: 60%;
+        }
+
+        .skeleton-line--short {
+            width: 40%;
+        }
+
+        @keyframes skeleton-shimmer {
+            from { background-position: 200% 0; }
+            to   { background-position: -200% 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .skeleton-line {
+                animation: none;
+            }
+        }
+
+        /* ---- Edit modal ---- */
+        /* The overlay is both the dimmer and the click-to-dismiss target, so
+           the dialog is centred by the overlay's own flex box. */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(27, 31, 35, 0.5);
+        }
+
+        .modal-overlay[hidden] {
+            display: none;
+        }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(27, 31, 35, 0.25);
+            width: 100%;
+            max-width: 460px;
+            max-height: 100%;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .modal-close {
+            font: inherit;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 4px 8px;
+        }
+
+        .modal-close:hover {
+            color: var(--text);
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .field input,
+        .field textarea,
+        .field select {
+            font: inherit;
+            font-size: 14px;
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+            padding: 8px 10px;
+        }
+
+        .field textarea {
+            min-height: 76px;
+            resize: vertical;
+        }
+
+        .field input:focus,
+        .field textarea:focus,
+        .field select:focus {
+            border-color: var(--accent);
+            outline: 2px solid rgba(7, 121, 228, 0.25);
+            outline-offset: 0;
+        }
+
+        /* Client-side title failures land here; server messages reuse it. */
+        .field-error {
+            font-size: 13px;
+            color: #b3261e;
+            margin: 4px 0 0;
+        }
+
+        .modal-error {
+            background: #fdecea;
+            border: 1px solid #f5c6c2;
+            border-radius: var(--radius);
+            color: #8a1c15;
+            font-size: 13px;
+            margin: 0 0 14px;
+            padding: 10px 12px;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .btn {
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 6px;
+            padding: 8px 16px;
+        }
+
+        .btn[disabled] {
+            cursor: default;
+            opacity: 0.6;
+        }
+
+        .btn--primary {
+            background: var(--accent);
+            border: 1px solid var(--accent);
+            color: #fff;
+        }
+
+        .btn--secondary {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="container header-bar">
+            <h1>Task Board</h1>
+            <button type="button" id="new-task" class="btn btn--primary">New Task</button>
+        </div>
+    </header>
+    <div class="container">
+        <h2>Tasks</h2>
+        <p id="board-notice" class="board-notice" role="alert" hidden></p>
+        <ul id="task-list">
+            <!-- Tasks will be dynamically added here -->
+        </ul>
+    </div>
+
+    <!-- Static markup: renderBoard() replaces the children of #task-list, so
+         the modal lives outside it and survives every re-render. -->
+    <div id="modal-overlay" class="modal-overlay" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-header">
+                <h2 id="modal-title" class="modal-title">New task</h2>
+                <button type="button" id="modal-close" class="modal-close" aria-label="Close">&times;</button>
+            </div>
+
+            <p id="modal-error" class="modal-error" role="alert" hidden></p>
+
+            <form id="task-form" novalidate>
+                <!-- Empty in create mode; carries the id being edited otherwise,
+                     which is what picks POST /tasks over PATCH /tasks/{id}. -->
+                <input type="hidden" id="field-task-id" name="taskId" value="">
+
+                <div class="field">
+                    <label for="field-title">Title</label>
+                    <!-- novalidate on the form: the blank-title rule is enforced
+                         in JS so the message matches the server's wording. -->
+                    <input type="text" id="field-title" name="title" maxlength="200" autocomplete="off">
+                    <p id="title-error" class="field-error" hidden></p>
+                </div>
+
+                <div class="field">
+                    <label for="field-description">Description</label>
+                    <textarea id="field-description" name="description"></textarea>
+                </div>
+
+                <div class="field">
+                    <label for="field-status">Status</label>
+                    <select id="field-status" name="status">
+                        <option value="ToDo">To Do</option>
+                        <option value="InProgress">In Progress</option>
+                        <option value="Done">Done</option>
+                    </select>
+                    <p id="status-error" class="field-error" hidden></p>
+                </div>
+
+                <div class="field">
+                    <label for="field-priority">Priority</label>
+                    <select id="field-priority" name="priority">
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="field-assignee">Assignee</label>
+                    <input type="text" id="field-assignee" name="assignee" autocomplete="off">
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="modal-cancel" class="btn btn--secondary">Cancel</button>
+                    <button type="submit" id="modal-submit" class="btn btn--primary">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        const API_BASE = 'http://localhost:8000';
+
+        // Lane order on the board. `status` must match the backend TaskStatus enum.
+        const COLUMNS = [
+            { status: 'ToDo',       label: 'To Do' },
+            { status: 'InProgress', label: 'In Progress' },
+            { status: 'Done',       label: 'Done' },
+        ];
+
+        const VALID_STATUSES = new Set(COLUMNS.map(column => column.status));
+
+        const PRIORITY_RANK  = { High: 0, Medium: 1, Low: 2 };
+        const PRIORITY_CLASS = { High: 'badge--high', Medium: 'badge--medium', Low: 'badge--low' };
+
+        const board = document.getElementById('task-list');
+        board.setAttribute('aria-live', 'polite');
+
+        const notice = document.getElementById('board-notice');
+
+        let tasks = [];
+
+        // Id of the card currently under the cursor, so lanes only accept our
+        // own cards and not arbitrary text or files dragged in from outside.
+        let draggedTaskId = null;
+        // Ids with a PATCH in flight; guards against a second drop racing the
+        // first and reverting to a status that is already stale.
+        const pendingMoves = new Set();
+
+        function showNotice(message) {
+            notice.textContent = message;
+            notice.hidden = false;
+        }
+
+        function clearNotice() {
+            notice.textContent = '';
+            notice.hidden = true;
+        }
+
+        /**
+         * Build an element and set its text via textContent, which inserts the
+         * value as character data rather than markup. This is the escaping step:
+         * it is applied by construction, so there is no path where a task field
+         * reaches the parser as HTML.
+         */
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined && text !== null && text !== '') node.textContent = text;
+            return node;
+        }
+
+        async function fetchTasks() {
+            const response = await fetch(`${API_BASE}/tasks`, {
+                headers: { Accept: 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error(`GET /tasks returned ${response.status} ${response.statusText}`);
+            }
+            const payload = await response.json();
+            if (!Array.isArray(payload)) {
+                throw new Error('Expected GET /tasks to return an array of tasks.');
+            }
+            return payload;
+        }
+
+        // High -> Medium -> Low, then id ascending. Ids are strings server-side,
+        // so ties compare lexicographically.
+        function sortTasks(list) {
+            return list.slice().sort((a, b) => {
+                const rankA = PRIORITY_RANK[a.priority] ?? Number.MAX_SAFE_INTEGER;
+                const rankB = PRIORITY_RANK[b.priority] ?? Number.MAX_SAFE_INTEGER;
+                if (rankA !== rankB) return rankA - rankB;
+                return String(a.id).localeCompare(String(b.id));
+            });
+        }
+
+        function groupByStatus(list) {
+            const groups = new Map(COLUMNS.map(column => [column.status, []]));
+            list.forEach(task => {
+                const bucket = groups.get(task.status);
+                if (bucket) {
+                    bucket.push(task);
+                } else {
+                    // Surface rather than silently drop: an unknown status means
+                    // the client and the backend enum have diverged.
+                    console.warn(`Task ${task.id} has unknown status "${task.status}" and was not rendered.`);
+                }
+            });
+            groups.forEach((bucket, status) => groups.set(status, sortTasks(bucket)));
+            return groups;
+        }
+
+        function clearDropTargets() {
+            board.querySelectorAll('.column.is-drop-target')
+                .forEach(lane => lane.classList.remove('is-drop-target'));
+        }
+
+        function onCardDragStart(event) {
+            const card = event.currentTarget;
+            draggedTaskId = card.dataset.taskId;
+            event.dataTransfer.setData('text/plain', draggedTaskId);
+            event.dataTransfer.effectAllowed = 'move';
+            card.classList.add('is-dragging');
+        }
+
+        function onCardDragEnd(event) {
+            event.currentTarget.classList.remove('is-dragging');
+            draggedTaskId = null;
+            clearDropTargets();
+        }
+
+        // preventDefault on dragover is what marks a lane as a valid drop zone;
+        // without it the browser rejects the drop.
+        function onLaneDragOver(event) {
+            if (draggedTaskId === null) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            event.currentTarget.classList.add('is-drop-target');
+        }
+
+        function onLaneDragLeave(event) {
+            const lane = event.currentTarget;
+            // dragleave also fires when crossing between a lane's own children;
+            // only drop the highlight when the cursor has really left the lane.
+            if (lane.contains(event.relatedTarget)) return;
+            lane.classList.remove('is-drop-target');
+        }
+
+        function onLaneDrop(event) {
+            event.preventDefault();
+            const lane = event.currentTarget;
+            lane.classList.remove('is-drop-target');
+
+            // The optimistic re-render replaces the dragged card, so dragend may
+            // never fire on it — reset the drag state here as well.
+            const taskId = event.dataTransfer.getData('text/plain') || draggedTaskId;
+            draggedTaskId = null;
+            if (!taskId) return;
+
+            moveTask(taskId, lane.dataset.status);
+        }
+
+        /**
+         * Pull a human-readable message out of an error response, or null when
+         * the body carries nothing usable. Callers supply their own fallback so
+         * this stays shared between the drag-and-drop and modal paths.
+         */
+        async function readErrorDetail(response) {
+            let detail = null;
+            try {
+                const payload = await response.json();
+                detail = payload && payload.detail;
+            } catch (error) {
+                // Non-JSON error body; the caller's fallback covers it.
+                return null;
+            }
+
+            // Raised HTTPExceptions carry a string detail; FastAPI's own request
+            // validation returns a list of issue objects instead.
+            if (typeof detail === 'string' && detail) return detail;
+            if (Array.isArray(detail) && detail.length > 0) {
+                return detail.map(item => item.msg || JSON.stringify(item)).join('; ');
+            }
+            return null;
+        }
+
+        async function readErrorMessage(response, targetStatus) {
+            const detail = await readErrorDetail(response);
+            if (detail) return detail;
+            return `Could not move the task to ${targetStatus} (${response.status} ${response.statusText}).`;
+        }
+
+        /**
+         * Optimistic move: the card is repositioned locally first, then the
+         * change is sent. Any non-2xx response or transport failure restores the
+         * previous status and re-renders, so the board never shows a move the
+         * server did not accept.
+         */
+        async function moveTask(taskId, targetStatus) {
+            const task = tasks.find(item => String(item.id) === taskId);
+            if (!task) return;
+            // Dropped back on its own lane: nothing changed, so no request.
+            if (task.status === targetStatus) return;
+            if (pendingMoves.has(taskId)) return;
+
+            const previousStatus = task.status;
+            pendingMoves.add(taskId);
+            clearNotice();
+
+            task.status = targetStatus;
+            renderBoard(tasks);
+
+            try {
+                const response = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                    },
+                    body: JSON.stringify({ status: targetStatus }),
+                });
+
+                // 2xx: the optimistic state was correct, so leave it in place.
+                if (!response.ok) {
+                    task.status = previousStatus;
+                    renderBoard(tasks);
+                    showNotice(await readErrorMessage(response, targetStatus));
+                }
+            } catch (error) {
+                console.error(error);
+                task.status = previousStatus;
+                renderBoard(tasks);
+                showNotice('Could not reach the server, so the move was undone. Check that the API is running and try again.');
+            } finally {
+                pendingMoves.delete(taskId);
+            }
+        }
+
+        function renderCard(task) {
+            const card = el('li', 'card');
+            card.draggable = true;
+            card.dataset.taskId = String(task.id);
+            card.addEventListener('dragstart', onCardDragStart);
+            card.addEventListener('dragend', onCardDragEnd);
+            card.appendChild(el('h4', 'task-title', task.title));
+
+            if (task.description) {
+                card.appendChild(el('p', 'task-meta', task.description));
+            }
+
+            const footer = el('div', 'card-footer');
+            const badgeClass = PRIORITY_CLASS[task.priority];
+            footer.appendChild(el('span', badgeClass ? `badge ${badgeClass}` : 'badge', task.priority || 'None'));
+            footer.appendChild(el('span', 'task-meta', task.assignee || 'Unassigned'));
+
+            // draggable=false so pressing the button does not start a card drag
+            // instead of registering a click.
+            const edit = el('button', 'card-edit', 'Edit');
+            edit.type = 'button';
+            edit.draggable = false;
+            edit.setAttribute('aria-label', `Edit ${task.title}`);
+            edit.addEventListener('click', () => openEditModal(String(task.id), edit));
+            footer.appendChild(edit);
+
+            card.appendChild(footer);
+
+            return card;
+        }
+
+        function renderColumn(column, columnTasks) {
+            const lane = el('li', 'column');
+            const headingId = `column-heading-${column.status}`;
+
+            // The whole lane is the drop zone, so drops land even on its
+            // padding or on the "No tasks" placeholder.
+            lane.dataset.status = column.status;
+            lane.addEventListener('dragover', onLaneDragOver);
+            lane.addEventListener('dragleave', onLaneDragLeave);
+            lane.addEventListener('drop', onLaneDrop);
+
+            const header = el('div', 'column-header');
+            const title = el('h3', 'column-title', column.label);
+            title.id = headingId;
+            header.appendChild(title);
+            header.appendChild(el('span', 'column-count', String(columnTasks.length)));
+            lane.appendChild(header);
+
+            const list = el('ul', 'column-list');
+            list.setAttribute('aria-labelledby', headingId);
+
+            if (columnTasks.length === 0) {
+                list.appendChild(el('li', 'column-empty', 'No tasks'));
+            } else {
+                columnTasks.forEach(task => list.appendChild(renderCard(task)));
+            }
+
+            lane.appendChild(list);
+            return lane;
+        }
+
+        function renderBoard(list) {
+            const groups = groupByStatus(list);
+            const fragment = document.createDocumentFragment();
+            // Iterate COLUMNS, not the data, so empty lanes still render.
+            COLUMNS.forEach(column => {
+                fragment.appendChild(renderColumn(column, groups.get(column.status)));
+            });
+            board.replaceChildren(fragment);
+            board.removeAttribute('aria-busy');
+        }
+
+        function renderSkeleton() {
+            board.setAttribute('aria-busy', 'true');
+            const fragment = document.createDocumentFragment();
+
+            COLUMNS.forEach(column => {
+                const lane = el('li', 'column');
+                const header = el('div', 'column-header');
+                header.appendChild(el('h3', 'column-title', column.label));
+                lane.appendChild(header);
+
+                const list = el('ul', 'column-list');
+                for (let i = 0; i < 2; i += 1) {
+                    const card = el('li', 'card skeleton');
+                    card.setAttribute('aria-hidden', 'true');
+                    card.appendChild(el('span', 'skeleton-line skeleton-line--title'));
+                    card.appendChild(el('span', 'skeleton-line'));
+                    card.appendChild(el('span', 'skeleton-line skeleton-line--short'));
+                    list.appendChild(card);
+                }
+
+                lane.appendChild(list);
+                fragment.appendChild(lane);
+            });
+
+            board.replaceChildren(fragment);
+        }
+
+        function renderError(error) {
+            board.removeAttribute('aria-busy');
+            const box = el('li', 'board-error');
+            box.appendChild(el('p', null, `Could not load tasks: ${error.message}`));
+
+            const retry = el('button', 'board-retry', 'Retry');
+            retry.type = 'button';
+            retry.addEventListener('click', loadBoard);
+            box.appendChild(retry);
+
+            board.replaceChildren(box);
+        }
+
+        /* ---- Task modal (create + edit) ---- */
+
+        const overlay      = document.getElementById('modal-overlay');
+        const dialog       = overlay.querySelector('.modal');
+        const form         = document.getElementById('task-form');
+        const modalHeading = document.getElementById('modal-title');
+        const modalError   = document.getElementById('modal-error');
+        const titleError   = document.getElementById('title-error');
+        const statusError  = document.getElementById('status-error');
+        const taskIdInput  = document.getElementById('field-task-id');
+        const titleInput   = document.getElementById('field-title');
+        const descInput    = document.getElementById('field-description');
+        const statusInput  = document.getElementById('field-status');
+        const priorityInput = document.getElementById('field-priority');
+        const assigneeInput = document.getElementById('field-assignee');
+        const submitButton = document.getElementById('modal-submit');
+        const newTaskButton = document.getElementById('new-task');
+
+        // 'create' | 'edit', or null while the modal is closed.
+        let modalMode = null;
+        // Id of the task being edited; null in create mode.
+        let editingTaskId = null;
+        // Label the submit button returns to once a request settles.
+        let submitLabel = 'Save changes';
+        // The button that opened the modal; focus returns here on close.
+        let modalTrigger = null;
+        // Guards against a second submit while a request is in flight.
+        let isSubmitting = false;
+        // True when the current mousedown started inside the dialog, so a drag
+        // that releases over the overlay does not read as a dismiss click.
+        let pressStartedInside = false;
+
+        const FOCUSABLE = 'button, input, textarea, select, a[href]';
+
+        function showModalError(message) {
+            modalError.textContent = message;
+            modalError.hidden = false;
+        }
+
+        function clearModalErrors() {
+            modalError.textContent = '';
+            modalError.hidden = true;
+            titleError.textContent = '';
+            titleError.hidden = true;
+            statusError.textContent = '';
+            statusError.hidden = true;
+            titleInput.removeAttribute('aria-invalid');
+            statusInput.removeAttribute('aria-invalid');
+        }
+
+        /**
+         * Route a server message to the field it is about, so a rejected title
+         * or an illegal status transition lands next to the control that caused
+         * it. Anything unattributable falls back to the form-level banner.
+         */
+        function showServerError(message) {
+            const target = /\btitle\b/i.test(message) ? { slot: titleError, input: titleInput }
+                : /\bstatus\b|\btransition\b/i.test(message) ? { slot: statusError, input: statusInput }
+                : null;
+
+            if (!target) {
+                showModalError(message);
+                return;
+            }
+
+            target.slot.textContent = message;
+            target.slot.hidden = false;
+            target.input.setAttribute('aria-invalid', 'true');
+            target.input.focus();
+        }
+
+        function findEditButton(taskId) {
+            const card = board.querySelector(`.card[data-task-id="${CSS.escape(taskId)}"]`);
+            return card ? card.querySelector('.card-edit') : null;
+        }
+
+        /**
+         * One dialog for both modes. `task` is null in create mode, which is
+         * what leaves the form empty/defaulted and points submit at POST.
+         */
+        function openModal(mode, task, trigger) {
+            modalMode = mode;
+            editingTaskId = task ? String(task.id) : null;
+            modalTrigger = trigger || null;
+
+            modalHeading.textContent = mode === 'create' ? 'New task' : 'Edit task';
+            submitLabel = mode === 'create' ? 'Create task' : 'Save changes';
+
+            // .value assignment, never innerHTML: the field contents are data,
+            // so they must never reach the parser as markup.
+            taskIdInput.value = editingTaskId || '';
+            titleInput.value = task ? task.title || '' : '';
+            descInput.value = task ? task.description || '' : '';
+            statusInput.value = task && VALID_STATUSES.has(task.status) ? task.status : 'ToDo';
+            priorityInput.value = task && PRIORITY_RANK[task.priority] !== undefined ? task.priority : 'Medium';
+            assigneeInput.value = task ? task.assignee || '' : '';
+
+            clearModalErrors();
+            setSubmitting(false);
+
+            overlay.hidden = false;
+            document.body.style.overflow = 'hidden';
+            titleInput.focus();
+            titleInput.select();
+        }
+
+        function openCreateModal(trigger) {
+            openModal('create', null, trigger);
+        }
+
+        function openEditModal(taskId, trigger) {
+            const task = tasks.find(item => String(item.id) === taskId);
+            if (!task) return;
+            openModal('edit', task, trigger);
+        }
+
+        function closeModal() {
+            // A close mid-flight abandons the response handler's UI updates, so
+            // block it while a request is outstanding.
+            if (isSubmitting) return;
+
+            overlay.hidden = true;
+            document.body.style.overflow = '';
+            modalMode = null;
+            editingTaskId = null;
+            form.reset();
+            clearModalErrors();
+
+            // renderBoard() rebuilds the cards on a successful save, which
+            // detaches the original button; callers refresh modalTrigger first.
+            if (modalTrigger && modalTrigger.isConnected) {
+                modalTrigger.focus();
+            }
+            modalTrigger = null;
+        }
+
+        function setSubmitting(value) {
+            isSubmitting = value;
+            submitButton.disabled = value;
+            submitButton.textContent = value ? 'Saving…' : submitLabel;
+        }
+
+        /**
+         * Enforce the blank-title rule before any network call. Mirrors the
+         * server-side validator so the two cannot disagree.
+         */
+        function validateTitle() {
+            const trimmed = titleInput.value.trim();
+            if (!trimmed) {
+                titleError.textContent = 'Title is required';
+                titleError.hidden = false;
+                titleInput.setAttribute('aria-invalid', 'true');
+                titleInput.focus();
+                return null;
+            }
+            if (trimmed.length > 200) {
+                titleError.textContent = 'Title must be at most 200 characters.';
+                titleError.hidden = false;
+                titleInput.setAttribute('aria-invalid', 'true');
+                titleInput.focus();
+                return null;
+            }
+            return trimmed;
+        }
+
+        /**
+         * The form's whole state goes on the wire. id/created_at/updated_at are
+         * server-owned and the model forbids unknown keys, so they stay out.
+         *
+         * status is the one exception on edit: the server rejects a same-to-same
+         * transition, so echoing the unchanged status back would 422 every edit
+         * that only touched the other fields. It rides along only when the user
+         * actually picked a different lane.
+         */
+        function buildPayload(trimmedTitle, task) {
+            const payload = {
+                title: trimmedTitle,
+                // An emptied box means "no description", which the server
+                // models as an empty string...
+                description: descInput.value,
+                priority: priorityInput.value,
+                // ...whereas an emptied assignee means "unassign", which the
+                // server models as null.
+                assignee: assigneeInput.value.trim() || null,
+            };
+
+            if (!task || statusInput.value !== task.status) {
+                payload.status = statusInput.value;
+            }
+
+            return payload;
+        }
+
+        async function onSubmit(event) {
+            event.preventDefault();
+            if (isSubmitting || modalMode === null) return;
+
+            clearModalErrors();
+
+            const trimmedTitle = validateTitle();
+            if (trimmedTitle === null) return;
+
+            const isCreate = modalMode === 'create';
+            const taskId = editingTaskId;
+            const task = isCreate ? null : tasks.find(item => String(item.id) === taskId);
+            if (!isCreate && !task) {
+                showModalError('That task is no longer on the board. Reload to see the current tasks.');
+                return;
+            }
+
+            setSubmitting(true);
+            try {
+                const response = await fetch(
+                    isCreate ? `${API_BASE}/tasks` : `${API_BASE}/tasks/${encodeURIComponent(taskId)}`,
+                    {
+                        method: isCreate ? 'POST' : 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify(buildPayload(trimmedTitle, task)),
+                    },
+                );
+
+                if (!response.ok) {
+                    const detail = await readErrorDetail(response);
+                    // 422 and friends: the modal stays open with the typed
+                    // values intact so the input can be corrected rather than
+                    // retyped.
+                    showServerError(detail || `Could not save the task (${response.status} ${response.statusText}).`);
+                    setSubmitting(false);
+                    return;
+                }
+
+                // 200/201. Refetch rather than patching `tasks` locally, so the
+                // board shows exactly what the server stored — including the id
+                // and timestamps it just minted for a new task.
+                setSubmitting(false);
+                await refreshBoard();
+                // The cards were just rebuilt, so the button that opened the
+                // modal is detached; point focus at its replacement.
+                modalTrigger = (taskId && findEditButton(taskId)) || newTaskButton;
+                closeModal();
+            } catch (error) {
+                console.error(error);
+                showModalError('Could not reach the server, so the task was not saved. Check that the API is running and try again.');
+                setSubmitting(false);
+            }
+        }
+
+        // Tab must not escape the dialog while it is open.
+        function trapFocus(event) {
+            if (event.key !== 'Tab') return;
+            const focusable = Array.from(dialog.querySelectorAll(FOCUSABLE))
+                .filter(node => !node.disabled && node.offsetParent !== null);
+            if (focusable.length === 0) return;
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+
+        form.addEventListener('submit', onSubmit);
+        newTaskButton.addEventListener('click', () => openCreateModal(newTaskButton));
+        document.getElementById('modal-cancel').addEventListener('click', closeModal);
+        document.getElementById('modal-close').addEventListener('click', closeModal);
+
+        // Dismiss on a click that both started and ended on the overlay itself.
+        overlay.addEventListener('mousedown', event => {
+            pressStartedInside = dialog.contains(event.target);
+        });
+
+        overlay.addEventListener('click', event => {
+            if (event.target !== overlay) return;
+            if (pressStartedInside) {
+                pressStartedInside = false;
+                return;
+            }
+            closeModal();
+        });
+
+        document.addEventListener('keydown', event => {
+            if (overlay.hidden) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+            trapFocus(event);
+        });
+
+        // Shared by the initial load and by a successful save, so a refresh
+        // failure lands in the board's error state either way.
+        async function refreshBoard() {
+            try {
+                tasks = await fetchTasks();
+                renderBoard(tasks);
+            } catch (error) {
+                console.error(error);
+                renderError(error);
+            }
+        }
+
+        async function loadBoard() {
+            clearNotice();
+            renderSkeleton();
+            await refreshBoard();
+        }
+
+        loadBoard();
+    })();
+    </script>
+</body>
+</html>
