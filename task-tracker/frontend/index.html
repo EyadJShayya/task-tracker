@@ -5,17 +5,91 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Task board</title>
     <style>
+        /* ---- Design tokens ---- */
+        /* Every colour in the sheet comes from here, which is what lets the
+           dark scheme below be a token swap rather than a second stylesheet. */
         :root {
-            --bg: #f4f5f7;
+            color-scheme: light;
+
+            --bg: #f6f7f9;
+            --bg-tint: #eef1f6;
             --surface: #ffffff;
-            --border: #e1e4e8;
-            --text: #1f2328;
-            --text-muted: #6a737d;
-            --accent: #0779e4;
-            --header-bg: #2b2f33;
-            --lane: #ebecf0;
-            --radius: 8px;
+            --lane: #f1f3f7;
+            --border: #e5e8ee;
+            --border-strong: #d3d8e0;
+            --text: #12161c;
+            --text-muted: #5c6675;
+            --text-subtle: #8a94a3;
+
+            --accent: #4f46e5;
+            --accent-hover: #4338ca;
+            --accent-soft: rgba(79, 70, 229, 0.10);
+            --ring: rgba(79, 70, 229, 0.30);
+
+            --danger-bg: #fef2f2;
+            --danger-border: #f6cdcb;
+            --danger-text: #a8231b;
+
+            --badge-high-bg: #fef2f2;
+            --badge-high-fg: #b3261e;
+            --badge-medium-bg: #fff7e6;
+            --badge-medium-fg: #8a5a00;
+            --badge-low-bg: #edf7f0;
+            --badge-low-fg: #1c6b34;
+
+            --skeleton: #e7eaef;
+            --skeleton-hi: #f3f5f8;
+
+            /* A single radius scale keeps cards, lanes and controls in step. */
+            --radius: 12px;
+            --radius-sm: 8px;
+            --radius-pill: 999px;
             --gap: 16px;
+
+            --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+            --shadow-md: 0 4px 12px -2px rgba(16, 24, 40, 0.10), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+            --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, 0.28);
+
+            --ease: cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+
+                --bg: #0d1117;
+                --bg-tint: #131a23;
+                --surface: #171d26;
+                --lane: #12181f;
+                --border: #262d38;
+                --border-strong: #38414f;
+                --text: #e8ecf2;
+                --text-muted: #9aa5b4;
+                --text-subtle: #6f7a8a;
+
+                --accent: #7c74ff;
+                --accent-hover: #918bff;
+                --accent-soft: rgba(124, 116, 255, 0.16);
+                --ring: rgba(124, 116, 255, 0.40);
+
+                --danger-bg: #2a1518;
+                --danger-border: #5c2a2a;
+                --danger-text: #ff9b93;
+
+                --badge-high-bg: rgba(255, 107, 96, 0.14);
+                --badge-high-fg: #ff9b93;
+                --badge-medium-bg: rgba(240, 175, 60, 0.14);
+                --badge-medium-fg: #f0bd60;
+                --badge-low-bg: rgba(70, 200, 130, 0.14);
+                --badge-low-fg: #6fdba0;
+
+                --skeleton: #1e252f;
+                --skeleton-hi: #2a323e;
+
+                --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+                --shadow-md: 0 4px 14px -2px rgba(0, 0, 0, 0.5);
+                --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+            }
         }
 
         * {
@@ -23,32 +97,53 @@
         }
 
         body {
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+                         "Helvetica Neue", Arial, sans-serif;
+            font-size: 15px;
             margin: 0;
             padding: 0;
-            background-color: var(--bg);
+            /* The tint fades out down the page so the board sits on flat colour. */
+            background:
+                linear-gradient(180deg, var(--bg-tint) 0%, var(--bg) 320px)
+                no-repeat var(--bg);
             color: var(--text);
             line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
 
         .container {
             width: 100%;
-            max-width: 1100px;
+            max-width: 1180px;
             margin: 0 auto;
-            padding: 0 20px;
+            padding: 0 24px;
         }
 
+        /* Chrome stays light and thin rather than a dark slab, and follows the
+           page so the New Task button is always reachable. */
         header {
-            background: var(--header-bg);
-            color: #fff;
-            padding: 24px 0;
-            border-bottom: var(--accent) 3px solid;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            padding: 16px 0;
+            background: color-mix(in srgb, var(--surface) 82%, transparent);
+            backdrop-filter: saturate(180%) blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* No backdrop-filter (or no color-mix) means the translucency would
+           read as a smear, so fall back to the opaque surface. */
+        @supports not ((backdrop-filter: blur(1px)) and (background: color-mix(in srgb, red, blue))) {
+            header {
+                background: var(--surface);
+            }
         }
 
         header h1 {
             margin: 0;
-            font-size: 24px;
-            letter-spacing: 0.5px;
+            font-size: 20px;
+            font-weight: 650;
+            letter-spacing: -0.01em;
         }
 
         /* Title left, New Task right; wraps rather than squashing on narrow
@@ -62,15 +157,25 @@
         }
 
         h2 {
-            font-size: 18px;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-subtle);
             margin: 32px 0 16px;
+        }
+
+        /* One visible focus treatment for every control on the page. */
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
 
         /* ---- Board ---- */
         /* One lane per status: single column on small screens, three on desktop. */
         #task-list {
             list-style: none;
-            margin: 0 0 48px;
+            margin: 0 0 64px;
             padding: 0;
             display: grid;
             grid-template-columns: 1fr;
@@ -90,6 +195,8 @@
             border: 1px solid var(--border);
             border-radius: var(--radius);
             padding: 12px;
+            transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease),
+                        box-shadow 0.18s var(--ease);
         }
 
         .column-header {
@@ -97,23 +204,30 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
+            padding: 2px 4px 0;
             margin-bottom: 12px;
         }
 
         .column-title {
             margin: 0;
-            font-size: 13px;
+            font-size: 12px;
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.08em;
             color: var(--text-muted);
         }
 
         .column-count {
             font-size: 12px;
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
             color: var(--text-muted);
-            background: #dfe3e8;
-            border-radius: 10px;
-            padding: 2px 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-pill);
+            min-width: 24px;
+            padding: 1px 8px;
+            text-align: center;
         }
 
         /* min-height keeps an empty lane visible as a lane. */
@@ -122,17 +236,17 @@
             margin: 0;
             padding: 0;
             display: grid;
-            gap: 12px;
+            gap: 10px;
             align-content: start;
-            min-height: 64px;
+            min-height: 72px;
         }
 
         .column-empty {
             font-size: 13px;
-            color: var(--text-muted);
-            border: 1px dashed #cfd4da;
-            border-radius: var(--radius);
-            padding: 16px;
+            color: var(--text-subtle);
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 20px;
             text-align: center;
         }
 
@@ -140,21 +254,24 @@
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 12px;
-            box-shadow: 0 1px 2px rgba(27, 31, 35, 0.06);
-            transition: box-shadow 0.15s ease, border-color 0.15s ease;
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
+            box-shadow: var(--shadow-sm);
+            transition: box-shadow 0.18s var(--ease), border-color 0.18s var(--ease),
+                        transform 0.18s var(--ease);
         }
 
         .card:hover {
-            border-color: #cfd4da;
-            box-shadow: 0 3px 8px rgba(27, 31, 35, 0.1);
+            border-color: var(--border-strong);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
         }
 
         .task-title {
             margin: 0;
-            font-size: 15px;
-            font-weight: bold;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: -0.005em;
         }
 
         .task-meta {
@@ -168,29 +285,43 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-top: 10px;
+            margin-top: 12px;
         }
 
         .card-footer .task-meta {
             margin: 0;
+            font-size: 12px;
+            color: var(--text-subtle);
         }
 
-        /* Pushed to the right of the badge/assignee pair. */
+        /* Pushed to the right of the badge/assignee pair. Quiet until the card
+           is hovered or the button itself is focused, so it never competes with
+           the title — but it stays legible for touch, which has no hover. */
         .card-edit {
             font: inherit;
             font-size: 12px;
+            font-weight: 500;
             cursor: pointer;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--text-muted);
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            color: var(--text-subtle);
             margin-left: auto;
-            padding: 2px 10px;
+            padding: 3px 10px;
+            transition: color 0.15s var(--ease), background-color 0.15s var(--ease),
+                        border-color 0.15s var(--ease);
+        }
+
+        .card:hover .card-edit,
+        .card-edit:focus-visible {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: transparent;
         }
 
         .card-edit:hover {
-            border-color: var(--accent);
             color: var(--accent);
+            background: var(--accent-soft);
         }
 
         /* ---- Drag and drop ---- */
@@ -201,70 +332,106 @@
 
         .card.is-dragging {
             cursor: grabbing;
-            opacity: 0.45;
+            opacity: 0.5;
             border-color: var(--accent);
+            box-shadow: var(--shadow-md);
+            transform: rotate(-1deg) scale(0.99);
         }
 
         .column.is-drop-target {
-            border-color: var(--accent);
+            background: var(--accent-soft);
+            border-color: transparent;
             box-shadow: inset 0 0 0 2px var(--accent);
         }
 
         /* ---- Priority badge ---- */
+        /* The leading dot carries the colour, so priority is readable at a
+           glance without shouting in full-saturation type. */
         .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.4px;
-            border-radius: 10px;
-            padding: 2px 8px;
+            letter-spacing: 0.05em;
+            border-radius: var(--radius-pill);
+            padding: 3px 10px;
             border: 1px solid transparent;
             white-space: nowrap;
         }
 
-        .badge--high   { background: #fdecea; color: #b3261e; border-color: #f5c6c2; }
-        .badge--medium { background: #fff5e0; color: #8a5a00; border-color: #f2dfae; }
-        .badge--low    { background: #eaf4ec; color: #1e6b33; border-color: #c4e2cc; }
+        .badge::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .badge--high   { background: var(--badge-high-bg);   color: var(--badge-high-fg); }
+        .badge--medium { background: var(--badge-medium-bg); color: var(--badge-medium-fg); }
+        .badge--low    { background: var(--badge-low-bg);    color: var(--badge-low-fg); }
 
         /* ---- Error state ---- */
         .board-error {
             grid-column: 1 / -1;
-            background: #fdecea;
-            border: 1px solid #f5c6c2;
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
             border-radius: var(--radius);
-            color: #8a1c15;
-            padding: 16px;
+            color: var(--danger-text);
+            font-size: 14px;
+            padding: 20px;
         }
 
         .board-error p {
-            margin: 0 0 12px;
+            margin: 0 0 14px;
         }
 
         .board-retry {
             font: inherit;
             font-size: 13px;
+            font-weight: 500;
             cursor: pointer;
             background: var(--surface);
-            border: 1px solid #d9a5a0;
-            border-radius: 6px;
-            color: #8a1c15;
-            padding: 6px 14px;
+            border: 1px solid var(--danger-border);
+            border-radius: var(--radius-sm);
+            color: var(--danger-text);
+            padding: 7px 16px;
+            transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
         }
 
         .board-retry:hover {
-            background: #fff6f5;
+            border-color: var(--danger-text);
         }
 
         /* Move failures report here so they do not replace the board the way
            .board-error does — the cards stay on screen, reverted. */
         .board-notice {
-            background: #fdecea;
-            border: 1px solid #f5c6c2;
-            border-radius: var(--radius);
-            color: #8a1c15;
+            display: flex;
+            gap: 10px;
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            border-radius: var(--radius-sm);
+            color: var(--danger-text);
             font-size: 14px;
             margin: 0 0 16px;
             padding: 12px 16px;
+        }
+
+        .board-notice::before {
+            content: "!";
+            flex: none;
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
+            border-radius: 50%;
+            background: currentColor;
+            color: var(--danger-bg);
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
         }
 
         /* ---- Loading skeleton ---- */
@@ -272,15 +439,22 @@
            and the board carries aria-busy while they are on screen. */
         .skeleton {
             pointer-events: none;
+            box-shadow: none;
+        }
+
+        .skeleton:hover {
+            transform: none;
+            box-shadow: none;
+            border-color: var(--border);
         }
 
         .skeleton-line {
             display: block;
-            height: 12px;
+            height: 10px;
             margin-bottom: 10px;
-            border-radius: 4px;
-            background-color: #e9ecef;
-            background-image: linear-gradient(90deg, #e9ecef 0%, #f4f6f8 50%, #e9ecef 100%);
+            border-radius: var(--radius-pill);
+            background-color: var(--skeleton);
+            background-image: linear-gradient(90deg, var(--skeleton) 0%, var(--skeleton-hi) 50%, var(--skeleton) 100%);
             background-size: 200% 100%;
             animation: skeleton-shimmer 1.4s ease-in-out infinite;
         }
@@ -290,7 +464,7 @@
         }
 
         .skeleton-line--title {
-            height: 16px;
+            height: 14px;
             width: 60%;
         }
 
@@ -303,13 +477,7 @@
             to   { background-position: -200% 0; }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            .skeleton-line {
-                animation: none;
-            }
-        }
-
-        /* ---- Edit modal ---- */
+        /* ---- Task modal ---- */
         /* The overlay is both the dimmer and the click-to-dismiss target, so
            the dialog is centred by the overlay's own flex box. */
         .modal-overlay {
@@ -320,7 +488,9 @@
             align-items: center;
             justify-content: center;
             padding: 20px;
-            background: rgba(27, 31, 35, 0.5);
+            background: rgba(9, 12, 17, 0.55);
+            backdrop-filter: blur(4px);
+            animation: overlay-in 0.16s var(--ease);
         }
 
         .modal-overlay[hidden] {
@@ -331,12 +501,23 @@
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius);
-            box-shadow: 0 10px 30px rgba(27, 31, 35, 0.25);
+            box-shadow: var(--shadow-lg);
             width: 100%;
-            max-width: 460px;
+            max-width: 480px;
             max-height: 100%;
             overflow-y: auto;
-            padding: 20px;
+            padding: 24px;
+            animation: modal-in 0.2s var(--ease);
+        }
+
+        @keyframes overlay-in {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        @keyframes modal-in {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to   { opacity: 1; transform: none; }
         }
 
         .modal-header {
@@ -344,12 +525,17 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 16px;
+            margin-bottom: 20px;
         }
 
         .modal-title {
             margin: 0;
-            font-size: 18px;
+            font-size: 17px;
+            font-weight: 650;
+            letter-spacing: -0.01em;
+            /* h2 in the markup, but it is a dialog title, not a section label. */
+            text-transform: none;
+            color: var(--text);
         }
 
         .modal-close {
@@ -359,23 +545,27 @@
             cursor: pointer;
             background: none;
             border: none;
-            color: var(--text-muted);
+            border-radius: var(--radius-sm);
+            color: var(--text-subtle);
             padding: 4px 8px;
+            transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
         }
 
         .modal-close:hover {
             color: var(--text);
+            background: var(--lane);
         }
 
         .field {
-            margin-bottom: 14px;
+            margin-bottom: 16px;
         }
 
         .field label {
             display: block;
             font-size: 13px;
-            font-weight: bold;
-            margin-bottom: 4px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
         }
 
         .field input,
@@ -385,72 +575,144 @@
             font-size: 14px;
             width: 100%;
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 6px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
             color: var(--text);
-            padding: 8px 10px;
+            padding: 9px 12px;
+            transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+        }
+
+        .field input::placeholder,
+        .field textarea::placeholder {
+            color: var(--text-subtle);
+        }
+
+        /* Native select chrome is the one control that cannot be styled to
+           match, so it is replaced with our own chevron. */
+        .field select {
+            appearance: none;
+            padding-right: 34px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%235c6675' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .field select {
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%239aa5b4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            }
         }
 
         .field textarea {
-            min-height: 76px;
+            min-height: 84px;
             resize: vertical;
         }
 
+        /* A ring rather than an outline, so it hugs the rounded corners. */
         .field input:focus,
         .field textarea:focus,
         .field select:focus {
             border-color: var(--accent);
-            outline: 2px solid rgba(7, 121, 228, 0.25);
-            outline-offset: 0;
+            box-shadow: 0 0 0 3px var(--ring);
+            outline: none;
+        }
+
+        .field [aria-invalid="true"] {
+            border-color: var(--danger-text);
+        }
+
+        .field [aria-invalid="true"]:focus {
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-text) 25%, transparent);
         }
 
         /* Client-side title failures land here; server messages reuse it. */
         .field-error {
             font-size: 13px;
-            color: #b3261e;
-            margin: 4px 0 0;
+            color: var(--danger-text);
+            margin: 6px 0 0;
         }
 
         .modal-error {
-            background: #fdecea;
-            border: 1px solid #f5c6c2;
-            border-radius: var(--radius);
-            color: #8a1c15;
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            border-radius: var(--radius-sm);
+            color: var(--danger-text);
             font-size: 13px;
-            margin: 0 0 14px;
-            padding: 10px 12px;
+            margin: 0 0 16px;
+            padding: 10px 14px;
         }
 
         .modal-actions {
             display: flex;
             justify-content: flex-end;
             gap: 8px;
-            margin-top: 18px;
+            margin-top: 24px;
         }
 
         .btn {
             font: inherit;
             font-size: 14px;
+            font-weight: 550;
             cursor: pointer;
-            border-radius: 6px;
-            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            padding: 9px 18px;
+            transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease),
+                        box-shadow 0.15s var(--ease), transform 0.1s var(--ease);
+        }
+
+        .btn:active:not([disabled]) {
+            transform: translateY(1px);
         }
 
         .btn[disabled] {
             cursor: default;
-            opacity: 0.6;
+            opacity: 0.55;
         }
 
         .btn--primary {
             background: var(--accent);
             border: 1px solid var(--accent);
             color: #fff;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn--primary:hover:not([disabled]) {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
         }
 
         .btn--secondary {
             background: var(--surface);
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             color: var(--text);
+        }
+
+        .btn--secondary:hover:not([disabled]) {
+            background: var(--lane);
+            border-color: var(--text-subtle);
+        }
+
+        /* Honour the OS setting for everything animated above, not just the
+           skeleton shimmer. */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+
+            .skeleton-line {
+                animation: none;
+                background-image: none;
+            }
+
+            .card:hover,
+            .card.is-dragging,
+            .btn:active:not([disabled]) {
+                transform: none;
+            }
         }
     </style>
 </head>

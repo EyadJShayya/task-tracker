@@ -177,6 +177,26 @@ def test_patch_same_status_returns_422(client: TestClient, created_task: dict):
     assert "Invalid status transition from ToDo to ToDo" in response.json()["detail"]
 
 
+def test_patch_status_outside_enum_returns_422_with_pydantic_detail(
+    client: TestClient, created_task: dict
+):
+    # Wrong-cased "done" would be ToDo -> Done if the enum coerced case, which
+    # the transition rule also rejects — so the detail shape is what proves the
+    # model rejected it first.
+    assert created_task["status"] == "ToDo"
+
+    response = client.patch(f"/tasks/{created_task['id']}", json={"status": "done"})
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert isinstance(detail, list)
+    assert detail[0]["loc"] == ["body", "status"]
+    assert detail[0]["input"] == "done"
+    assert "ToDo" in detail[0]["msg"]
+    assert "Invalid status transition" not in str(detail)
+    assert client.get(f"/tasks/{created_task['id']}").json() == created_task
+
+
 # -------------------------------------------------------- DELETE /tasks/{id}
 
 
