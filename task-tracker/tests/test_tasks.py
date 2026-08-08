@@ -24,6 +24,7 @@ def test_create_task_valid_returns_201_with_full_body(client: TestClient):
         "status",
         "priority",
         "assignee",
+        "tags",
         "created_at",
         "updated_at",
     }
@@ -65,6 +66,40 @@ def test_create_task_unknown_field_returns_422(client: TestClient):
     assert "detail" in response.json()
 
 
+def test_create_task_without_tags_defaults_to_empty_list(client: TestClient):
+    response = client.post("/tasks", json={"title": "no tags"})
+
+    assert response.status_code == 201
+    assert response.json()["tags"] == []
+
+
+def test_create_task_with_tags_trims_and_deduplicates(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "tagged", "tags": ["  backend ", "BACKEND", "urgent"]},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["tags"] == ["backend", "urgent"]
+
+
+def test_create_task_blank_tag_returns_422(client: TestClient):
+    response = client.post("/tasks", json={"title": "blank tag", "tags": ["   "]})
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_create_task_more_than_five_tags_returns_422(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "too many", "tags": ["a", "b", "c", "d", "e", "f"]},
+    )
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
 # ----------------------------------------------------------------- GET /tasks
 
 
@@ -101,6 +136,32 @@ def test_list_tasks_filter_by_priority_returns_only_matches(client: TestClient):
     assert body[0]["priority"] == "High"
 
 
+def test_list_tasks_filter_by_tag_is_case_insensitive(client: TestClient):
+    tagged = client.post("/tasks", json={"title": "tagged", "tags": ["Backend"]})
+    other = client.post("/tasks", json={"title": "other", "tags": ["frontend"]})
+    assert tagged.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"tag": "BACKEND"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == tagged.json()["id"]
+
+
+def test_list_tasks_filter_by_tag_no_match_returns_200_and_empty_list(
+    client: TestClient,
+):
+    created = client.post("/tasks", json={"title": "tagged", "tags": ["backend"]})
+    assert created.status_code == 201
+
+    response = client.get("/tasks", params={"tag": "nope"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 # ----------------------------------------------------------- GET /tasks/{id}
 
 
@@ -135,6 +196,40 @@ def test_patch_partial_update_keeps_other_fields(client: TestClient, created_tas
     assert body["status"] == created_task["status"]
     assert body["assignee"] == created_task["assignee"]
     assert body["created_at"] == created_task["created_at"]
+
+
+def test_patch_unrelated_field_preserves_tags(client: TestClient):
+    created = client.post("/tasks", json={"title": "tagged", "tags": ["backend"]})
+    assert created.status_code == 201
+
+    response = client.patch(
+        f"/tasks/{created.json()['id']}", json={"priority": "High"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["tags"] == ["backend"]
+
+
+def test_patch_empty_tags_list_removes_all_tags(client: TestClient):
+    created = client.post("/tasks", json={"title": "tagged", "tags": ["backend"]})
+    assert created.status_code == 201
+
+    response = client.patch(f"/tasks/{created.json()['id']}", json={"tags": []})
+
+    assert response.status_code == 200
+    assert response.json()["tags"] == []
+
+
+def test_patch_null_tags_returns_422_and_keeps_tags(client: TestClient):
+    created = client.post("/tasks", json={"title": "tagged", "tags": ["backend"]})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"tags": None})
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+    assert client.get(f"/tasks/{task_id}").json()["tags"] == ["backend"]
 
 
 def test_patch_not_found_returns_404(client: TestClient):

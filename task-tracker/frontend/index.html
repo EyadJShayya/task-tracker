@@ -171,6 +171,51 @@
             outline-offset: 2px;
         }
 
+        /* ---- Tag filter ---- */
+        /* Sits above the board and drives GET /tasks?tag=... — the backend does
+           the matching, so this is only a control, not a client-side filter. */
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0 0 16px;
+        }
+
+        .filter-bar label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .filter-bar input {
+            font: inherit;
+            font-size: 14px;
+            flex: 1 1 180px;
+            max-width: 260px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            padding: 7px 12px;
+            transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+        }
+
+        .filter-bar input::placeholder {
+            color: var(--text-subtle);
+        }
+
+        .filter-bar input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--ring);
+            outline: none;
+        }
+
+        .filter-bar .btn {
+            font-size: 13px;
+            padding: 7px 14px;
+        }
+
         /* ---- Board ---- */
         /* One lane per status: single column on small screens, three on desktop. */
         #task-list {
@@ -278,6 +323,27 @@
             margin: 6px 0 0;
             font-size: 13px;
             color: var(--text-muted);
+        }
+
+        /* ---- Tag chips ---- */
+        /* Display only: the same pill geometry as .badge, but quiet and without
+           the leading dot, so tags read as metadata rather than as priority. */
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0 0;
+        }
+
+        .tag {
+            font-size: 11px;
+            font-weight: 500;
+            background: var(--lane);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-pill);
+            color: var(--text-muted);
+            padding: 2px 9px;
+            white-space: nowrap;
         }
 
         .card-footer {
@@ -726,6 +792,14 @@
     </header>
     <div class="container">
         <h2>Tasks</h2>
+        <!-- Submitting reloads the board through GET /tasks?tag=...; Clear drops
+             the parameter. The backend decides what matches. -->
+        <form id="tag-filter" class="filter-bar" novalidate>
+            <label for="field-filter-tag">Tag</label>
+            <input type="text" id="field-filter-tag" name="tag" placeholder="Filter by tag" autocomplete="off">
+            <button type="submit" class="btn btn--secondary">Filter</button>
+            <button type="button" id="filter-clear" class="btn btn--secondary">Clear</button>
+        </form>
         <p id="board-notice" class="board-notice" role="alert" hidden></p>
         <ul id="task-list">
             <!-- Tasks will be dynamically added here -->
@@ -785,6 +859,15 @@
                     <input type="text" id="field-assignee" name="assignee" autocomplete="off">
                 </div>
 
+                <div class="field">
+                    <label for="field-tags">Tags</label>
+                    <!-- Comma-separated. Split and trimmed on submit, but not
+                         de-duplicated or pruned here: the server's validator is
+                         the one authority on what a valid tag set is. -->
+                    <input type="text" id="field-tags" name="tags" placeholder="design, urgent" autocomplete="off">
+                    <p id="tags-error" class="field-error" hidden></p>
+                </div>
+
                 <div class="modal-actions">
                     <button type="button" id="modal-cancel" class="btn btn--secondary">Cancel</button>
                     <button type="submit" id="modal-submit" class="btn btn--primary">Save changes</button>
@@ -818,6 +901,10 @@
 
         let tasks = [];
 
+        // Tag currently filtering the board, or '' for no filter. Every board
+        // load reads it, so a filter survives the refresh after a create/edit.
+        let activeTag = '';
+
         // Id of the card currently under the cursor, so lanes only accept our
         // own cards and not arbitrary text or files dragged in from outside.
         let draggedTaskId = null;
@@ -849,7 +936,10 @@
         }
 
         async function fetchTasks() {
-            const response = await fetch(`${API_BASE}/tasks`, {
+            // The tag filter is a server-side query parameter, so a filtered
+            // board is just a different GET rather than a local subset.
+            const query = activeTag ? `?tag=${encodeURIComponent(activeTag)}` : '';
+            const response = await fetch(`${API_BASE}/tasks${query}`, {
                 headers: { Accept: 'application/json' },
             });
             if (!response.ok) {
@@ -1027,6 +1117,14 @@
                 card.appendChild(el('p', 'task-meta', task.description));
             }
 
+            // Display only — chips are not clickable, so they carry no filter
+            // behaviour of their own.
+            if (Array.isArray(task.tags) && task.tags.length > 0) {
+                const tagList = el('div', 'tag-list');
+                task.tags.forEach(tag => tagList.appendChild(el('span', 'tag', tag)));
+                card.appendChild(tagList);
+            }
+
             const footer = el('div', 'card-footer');
             const badgeClass = PRIORITY_CLASS[task.priority];
             footer.appendChild(el('span', badgeClass ? `badge ${badgeClass}` : 'badge', task.priority || 'None'));
@@ -1068,7 +1166,9 @@
             list.setAttribute('aria-labelledby', headingId);
 
             if (columnTasks.length === 0) {
-                list.appendChild(el('li', 'column-empty', 'No tasks'));
+                // Under a tag filter an empty lane means "nothing matched",
+                // which is a different fact from "nothing here".
+                list.appendChild(el('li', 'column-empty', activeTag ? 'No matches' : 'No tasks'));
             } else {
                 columnTasks.forEach(task => list.appendChild(renderCard(task)));
             }
@@ -1137,12 +1237,14 @@
         const modalError   = document.getElementById('modal-error');
         const titleError   = document.getElementById('title-error');
         const statusError  = document.getElementById('status-error');
+        const tagsError    = document.getElementById('tags-error');
         const taskIdInput  = document.getElementById('field-task-id');
         const titleInput   = document.getElementById('field-title');
         const descInput    = document.getElementById('field-description');
         const statusInput  = document.getElementById('field-status');
         const priorityInput = document.getElementById('field-priority');
         const assigneeInput = document.getElementById('field-assignee');
+        const tagsInput     = document.getElementById('field-tags');
         const submitButton = document.getElementById('modal-submit');
         const newTaskButton = document.getElementById('new-task');
 
@@ -1174,17 +1276,22 @@
             titleError.hidden = true;
             statusError.textContent = '';
             statusError.hidden = true;
+            tagsError.textContent = '';
+            tagsError.hidden = true;
             titleInput.removeAttribute('aria-invalid');
             statusInput.removeAttribute('aria-invalid');
+            tagsInput.removeAttribute('aria-invalid');
         }
 
         /**
-         * Route a server message to the field it is about, so a rejected title
-         * or an illegal status transition lands next to the control that caused
-         * it. Anything unattributable falls back to the form-level banner.
+         * Route a server message to the field it is about, so a rejected title,
+         * an illegal status transition or a bad tag lands next to the control
+         * that caused it. Anything unattributable falls back to the form-level
+         * banner.
          */
         function showServerError(message) {
             const target = /\btitle\b/i.test(message) ? { slot: titleError, input: titleInput }
+                : /\btags?\b/i.test(message) ? { slot: tagsError, input: tagsInput }
                 : /\bstatus\b|\btransition\b/i.test(message) ? { slot: statusError, input: statusInput }
                 : null;
 
@@ -1224,6 +1331,9 @@
             statusInput.value = task && VALID_STATUSES.has(task.status) ? task.status : 'ToDo';
             priorityInput.value = task && PRIORITY_RANK[task.priority] !== undefined ? task.priority : 'Medium';
             assigneeInput.value = task ? task.assignee || '' : '';
+            // Round-trips the stored tags as the same comma-separated text the
+            // field parses back on submit.
+            tagsInput.value = task && Array.isArray(task.tags) ? task.tags.join(', ') : '';
 
             clearModalErrors();
             setSubmitting(false);
@@ -1302,6 +1412,19 @@
          * that only touched the other fields. It rides along only when the user
          * actually picked a different lane.
          */
+        /**
+         * "a, b" -> ["a", "b"]; an empty box -> [], which is how the server is
+         * told to clear the tags (it rejects null). Blank entries between commas
+         * are kept rather than dropped, and nothing is de-duplicated here, so a
+         * malformed list is reported by the server's validator instead of being
+         * quietly repaired behind the user's back.
+         */
+        function parseTags() {
+            const raw = tagsInput.value.trim();
+            if (!raw) return [];
+            return tagsInput.value.split(',').map(part => part.trim());
+        }
+
         function buildPayload(trimmedTitle, task) {
             const payload = {
                 title: trimmedTitle,
@@ -1312,6 +1435,7 @@
                 // ...whereas an emptied assignee means "unassign", which the
                 // server models as null.
                 assignee: assigneeInput.value.trim() || null,
+                tags: parseTags(),
             };
 
             if (!task || statusInput.value !== task.status) {
@@ -1443,6 +1567,23 @@
             renderSkeleton();
             await refreshBoard();
         }
+
+        /* ---- Tag filter ---- */
+
+        const filterForm  = document.getElementById('tag-filter');
+        const filterInput = document.getElementById('field-filter-tag');
+
+        filterForm.addEventListener('submit', event => {
+            event.preventDefault();
+            activeTag = filterInput.value.trim();
+            loadBoard();
+        });
+
+        document.getElementById('filter-clear').addEventListener('click', () => {
+            activeTag = '';
+            filterInput.value = '';
+            loadBoard();
+        });
 
         loadBoard();
     })();
