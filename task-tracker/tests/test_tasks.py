@@ -162,6 +162,213 @@ def test_list_tasks_filter_by_tag_no_match_returns_200_and_empty_list(
     assert response.json() == []
 
 
+def test_list_tasks_search_matches_title_case_insensitive_substring(client: TestClient):
+    match = client.post("/tasks", json={"title": "Fix Login Bug"})
+    other = client.post("/tasks", json={"title": "Update docs"})
+    assert match.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"search": "login"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_search_matches_description_case_insensitive(client: TestClient):
+    match = client.post(
+        "/tasks", json={"title": "unrelated title", "description": "Refactor the PARSER"}
+    )
+    other = client.post("/tasks", json={"title": "another", "description": "nothing here"})
+    assert match.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"search": "parser"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_search_no_match_returns_200_and_empty_list(client: TestClient):
+    created = client.post(
+        "/tasks", json={"title": "Fix login bug", "description": "auth flow"}
+    )
+    assert created.status_code == 201
+
+    response = client.get("/tasks", params={"search": "database"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_tasks_filter_by_assignee_is_case_insensitive_substring(client: TestClient):
+    assigned = client.post("/tasks", json={"title": "assigned", "assignee": "Eyad Shayya"})
+    other = client.post("/tasks", json={"title": "someone else", "assignee": "Sara"})
+    unassigned = client.post("/tasks", json={"title": "nobody"})
+    assert assigned.status_code == 201
+    assert other.status_code == 201
+    assert unassigned.status_code == 201
+    assert unassigned.json()["assignee"] is None
+
+    response = client.get("/tasks", params={"assignee": "EYAD"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == assigned.json()["id"]
+
+
+def test_list_tasks_blank_search_returns_all_tasks(client: TestClient):
+    first = client.post("/tasks", json={"title": "first"})
+    second = client.post("/tasks", json={"title": "second"})
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    response = client.get("/tasks", params={"search": "   "})
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+def test_list_tasks_blank_assignee_returns_all_tasks(client: TestClient):
+    first = client.post("/tasks", json={"title": "first", "assignee": "eyad"})
+    second = client.post("/tasks", json={"title": "second"})
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    response = client.get("/tasks", params={"assignee": "   "})
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+def test_list_tasks_search_status_and_priority_use_and_logic(client: TestClient):
+    match = client.post(
+        "/tasks",
+        json={
+            "title": "Fix login bug",
+            "status": "InProgress",
+            "priority": "High",
+        },
+    )
+    # Same search hit and priority, but the wrong status.
+    wrong_status = client.post(
+        "/tasks", json={"title": "Fix login timeout", "priority": "High"}
+    )
+    # Same search hit and status, but the wrong priority.
+    wrong_priority = client.post(
+        "/tasks",
+        json={"title": "Fix login redirect", "status": "InProgress", "priority": "Low"},
+    )
+    assert match.status_code == 201
+    assert wrong_status.status_code == 201
+    assert wrong_priority.status_code == 201
+
+    response = client.get(
+        "/tasks",
+        params={"search": "login", "status": "InProgress", "priority": "High"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_all_filters_combined_returns_only_full_match(client: TestClient):
+    match = client.post(
+        "/tasks",
+        json={
+            "title": "Fix login bug",
+            "description": "auth flow",
+            "status": "InProgress",
+            "priority": "High",
+            "assignee": "Eyad",
+            "tags": ["Backend"],
+        },
+    )
+    # Identical except for the tag.
+    wrong_tag = client.post(
+        "/tasks",
+        json={
+            "title": "Fix login bug",
+            "status": "InProgress",
+            "priority": "High",
+            "assignee": "Eyad",
+            "tags": ["frontend"],
+        },
+    )
+    # Identical except for the assignee.
+    wrong_assignee = client.post(
+        "/tasks",
+        json={
+            "title": "Fix login bug",
+            "status": "InProgress",
+            "priority": "High",
+            "assignee": "Sara",
+            "tags": ["backend"],
+        },
+    )
+    assert match.status_code == 201
+    assert wrong_tag.status_code == 201
+    assert wrong_assignee.status_code == 201
+
+    response = client.get(
+        "/tasks",
+        params={
+            "search": "LOGIN",
+            "status": "InProgress",
+            "priority": "High",
+            "tag": "BACKEND",
+            "assignee": "eyad",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_combined_filters_no_match_returns_200_and_empty_list(
+    client: TestClient,
+):
+    created = client.post(
+        "/tasks",
+        json={
+            "title": "Fix login bug",
+            "status": "InProgress",
+            "priority": "High",
+            "assignee": "Eyad",
+        },
+    )
+    assert created.status_code == 201
+
+    # Every filter matches except the priority, so AND logic yields nothing.
+    response = client.get(
+        "/tasks",
+        params={
+            "search": "login",
+            "status": "InProgress",
+            "priority": "Low",
+            "assignee": "eyad",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_tasks_invalid_status_returns_422(client: TestClient):
+    response = client.get("/tasks", params={"search": "login", "status": "Archived"})
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
 # ----------------------------------------------------------- GET /tasks/{id}
 
 

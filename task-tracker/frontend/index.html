@@ -171,9 +171,10 @@
             outline-offset: 2px;
         }
 
-        /* ---- Tag filter ---- */
-        /* Sits above the board and drives GET /tasks?tag=... — the backend does
-           the matching, so this is only a control, not a client-side filter. */
+        /* ---- Filter bar ---- */
+        /* Sits above the board and drives GET /tasks?search=&status=&... — the
+           backend does the matching and ANDs the active filters, so this is
+           only a set of controls, not a client-side filter. */
         .filter-bar {
             display: flex;
             align-items: center;
@@ -182,17 +183,30 @@
             margin: 0 0 16px;
         }
 
+        /* Keeps each label glued to its own control once the bar wraps, which
+           it does as soon as there is more than one filter on the row. */
+        .filter-field {
+            display: flex;
+            align-items: center;
+            flex: 1 1 200px;
+            gap: 6px;
+            min-width: 0;
+            max-width: 280px;
+        }
+
         .filter-bar label {
             font-size: 13px;
             font-weight: 600;
             color: var(--text-muted);
+            white-space: nowrap;
         }
 
-        .filter-bar input {
+        .filter-bar input,
+        .filter-bar select {
             font: inherit;
             font-size: 14px;
-            flex: 1 1 180px;
-            max-width: 260px;
+            flex: 1 1 auto;
+            min-width: 0;
             background: var(--surface);
             border: 1px solid var(--border-strong);
             border-radius: var(--radius-sm);
@@ -201,11 +215,28 @@
             transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
         }
 
+        /* Same substitution as the modal's selects: native chrome cannot be
+           styled to match, so it is replaced with our own chevron. */
+        .filter-bar select {
+            appearance: none;
+            padding-right: 30px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%235c6675' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .filter-bar select {
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%239aa5b4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            }
+        }
+
         .filter-bar input::placeholder {
             color: var(--text-subtle);
         }
 
-        .filter-bar input:focus {
+        .filter-bar input:focus,
+        .filter-bar select:focus {
             border-color: var(--accent);
             box-shadow: 0 0 0 3px var(--ring);
             outline: none;
@@ -792,11 +823,42 @@
     </header>
     <div class="container">
         <h2>Tasks</h2>
-        <!-- Submitting reloads the board through GET /tasks?tag=...; Clear drops
-             the parameter. The backend decides what matches. -->
-        <form id="tag-filter" class="filter-bar" novalidate>
-            <label for="field-filter-tag">Tag</label>
-            <input type="text" id="field-filter-tag" name="tag" placeholder="Filter by tag" autocomplete="off">
+        <!-- Submitting reloads the board through GET /tasks with one query
+             parameter per non-empty control; Clear drops all of them. The
+             backend decides what matches and ANDs the active filters.
+             The "All" options carry value="" so they read as "not filtering"
+             rather than as a status/priority the enum would have to accept. -->
+        <form id="task-filter" class="filter-bar" novalidate>
+            <div class="filter-field">
+                <label for="field-filter-search">Search</label>
+                <input type="text" id="field-filter-search" name="search" placeholder="Title or description" autocomplete="off">
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-status">Status</label>
+                <select id="field-filter-status" name="status">
+                    <option value="">All</option>
+                    <option value="ToDo">To Do</option>
+                    <option value="InProgress">In Progress</option>
+                    <option value="Done">Done</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-priority">Priority</label>
+                <select id="field-filter-priority" name="priority">
+                    <option value="">All</option>
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-assignee">Assignee</label>
+                <input type="text" id="field-filter-assignee" name="assignee" placeholder="Filter by assignee" autocomplete="off">
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-tag">Tag</label>
+                <input type="text" id="field-filter-tag" name="tag" placeholder="Filter by tag" autocomplete="off">
+            </div>
             <button type="submit" class="btn btn--secondary">Filter</button>
             <button type="button" id="filter-clear" class="btn btn--secondary">Clear</button>
         </form>
@@ -901,9 +963,21 @@
 
         let tasks = [];
 
-        // Tag currently filtering the board, or '' for no filter. Every board
-        // load reads it, so a filter survives the refresh after a create/edit.
-        let activeTag = '';
+        // Filters currently narrowing the board; '' means "this one is off".
+        // The keys are the GET /tasks query parameter names, so this object is
+        // also the query string. Every board load reads it, so the filters
+        // survive the refresh after a create/edit.
+        const activeFilters = {
+            search: '',
+            status: '',
+            priority: '',
+            assignee: '',
+            tag: '',
+        };
+
+        function hasActiveFilters() {
+            return Object.values(activeFilters).some(value => value !== '');
+        }
 
         // Id of the card currently under the cursor, so lanes only accept our
         // own cards and not arbitrary text or files dragged in from outside.
@@ -936,10 +1010,20 @@
         }
 
         async function fetchTasks() {
-            // The tag filter is a server-side query parameter, so a filtered
-            // board is just a different GET rather than a local subset.
-            const query = activeTag ? `?tag=${encodeURIComponent(activeTag)}` : '';
-            const response = await fetch(`${API_BASE}/tasks${query}`, {
+            // The filters are server-side query parameters, so a filtered board
+            // is just a different GET rather than a local subset. Every active
+            // filter goes on the same request so the backend can AND them.
+            //
+            // Blank values are omitted rather than sent empty: `?status=` is a
+            // value the TaskStatus enum has to reject, so an unset select would
+            // 422 the whole request instead of meaning "no status filter".
+            const params = new URLSearchParams();
+            Object.entries(activeFilters).forEach(([name, value]) => {
+                if (value) params.set(name, value);
+            });
+            // URLSearchParams percent-encodes the values for us.
+            const query = params.toString();
+            const response = await fetch(`${API_BASE}/tasks${query ? `?${query}` : ''}`, {
                 headers: { Accept: 'application/json' },
             });
             if (!response.ok) {
@@ -1166,9 +1250,9 @@
             list.setAttribute('aria-labelledby', headingId);
 
             if (columnTasks.length === 0) {
-                // Under a tag filter an empty lane means "nothing matched",
-                // which is a different fact from "nothing here".
-                list.appendChild(el('li', 'column-empty', activeTag ? 'No matches' : 'No tasks'));
+                // Under any active filter an empty lane means "nothing
+                // matched", which is a different fact from "nothing here".
+                list.appendChild(el('li', 'column-empty', hasActiveFilters() ? 'No matches' : 'No tasks'));
             } else {
                 columnTasks.forEach(task => list.appendChild(renderCard(task)));
             }
@@ -1568,20 +1652,36 @@
             await refreshBoard();
         }
 
-        /* ---- Tag filter ---- */
+        /* ---- Filter bar ---- */
 
-        const filterForm  = document.getElementById('tag-filter');
-        const filterInput = document.getElementById('field-filter-tag');
+        // Keyed by query parameter name, matching activeFilters, so applying
+        // and clearing are both a walk over the same set of controls.
+        const filterForm = document.getElementById('task-filter');
+        const filterControls = {
+            search:   document.getElementById('field-filter-search'),
+            status:   document.getElementById('field-filter-status'),
+            priority: document.getElementById('field-filter-priority'),
+            assignee: document.getElementById('field-filter-assignee'),
+            tag:      document.getElementById('field-filter-tag'),
+        };
 
         filterForm.addEventListener('submit', event => {
             event.preventDefault();
-            activeTag = filterInput.value.trim();
+            // Read every control, so a filter the user just emptied is turned
+            // off in the same pass that turns the others on.
+            Object.entries(filterControls).forEach(([name, control]) => {
+                activeFilters[name] = control.value.trim();
+            });
             loadBoard();
         });
 
         document.getElementById('filter-clear').addEventListener('click', () => {
-            activeTag = '';
-            filterInput.value = '';
+            // '' is the value of each select's "All" option, so this resets the
+            // selects to All and blanks the text boxes.
+            Object.entries(filterControls).forEach(([name, control]) => {
+                control.value = '';
+                activeFilters[name] = '';
+            });
             loadBoard();
         });
 

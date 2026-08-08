@@ -184,3 +184,137 @@ pytest -v
 - 0 tests failed.
 
 The implementation was fully restored after the Break Test.
+
+
+## Feature 2 – Search + Combined Filters
+
+### Automated Backend Tests
+
+After implementing the backend changes for Search + Combined Filters, the full pytest suite was run.
+
+Command:
+
+```text
+pytest -v
+```
+
+**Result**
+
+- 37 tests collected.
+- 37 tests passed.
+- 0 tests failed.
+
+The suite includes 10 new focused tests for Feature 2 while retaining the existing Feature 1 and regression tests.
+
+The new automated tests verify:
+
+- Case-insensitive substring search by task title.
+- Case-insensitive search by task description.
+- Search with no matches returns `200` with an empty list.
+- Case-insensitive substring filtering by assignee.
+- Blank search behaves as no filter.
+- Blank assignee behaves as no filter.
+- Search, status, and priority filters combine using AND logic.
+- Search, status, priority, assignee, and tag can all be combined.
+- Combined filters with no matches return `200` with an empty list.
+- Invalid status filter values return `422`.
+- Existing tag filtering tests continue to pass unchanged.
+
+### Manual Backend Checks
+
+Verified through FastAPI Swagger (`/docs`):
+
+- Created a `ToDo` task titled `Fix Login Bug` with priority `High`, assignee `Joe`, and tag `backend`; received `201 Created`.
+- Created a `Done` task titled `Update Documentation` with priority `Low`, assignee `Sara`, and tag `docs`; received `201 Created`.
+- Searched using `search=login` and received only `Fix Login Bug`, confirming case-insensitive substring search by title.
+- Combined `search=login`, `status=ToDo`, `priority=High`, `assignee=Joe`, and `tag=backend` and received only the task satisfying all five conditions, confirming AND behavior across filters.
+- Changed the combined priority filter from `High` to `Low` and received `200` with `[]`, confirming correct no-match behavior.
+- Filtered using the assignee substring `Jo` and received the task assigned to `Joe`, confirming case-insensitive substring matching for assignee.
+
+**Result**
+
+- Search behavior worked as expected.
+- Assignee filtering worked as expected.
+- Multiple filters combined correctly using AND logic.
+- No-match combinations returned `200` with an empty list.
+- Existing tag filtering remained compatible with the new filters.
+- Backend automated and manual verification passed before frontend implementation.
+
+### Frontend Manual Verification
+
+Verified in the browser after implementing Search + Combined Filters:
+
+- Confirmed the filter bar displays Search, Status, Priority, Assignee, Tag, Filter, and Clear controls.
+- Confirmed all three Kanban columns remain visible while filters are active.
+- Searched by title using `login` and confirmed only matching tasks were shown.
+- Confirmed empty filtered lanes display `No matches`.
+- Filtered by Status and confirmed only tasks in the selected status matched.
+- Filtered by Priority and confirmed only tasks with the selected priority matched.
+- Filtered by Assignee using a partial value and confirmed case-insensitive substring matching worked.
+- Filtered by Tag and confirmed case-insensitive exact-match behavior remained unchanged from Feature 1.
+- Combined Search, Status, Priority, Assignee, and Tag filters and confirmed only tasks satisfying all active filters were returned.
+- Tested multiple filter combinations and confirmed AND behavior remained correct.
+- Added a new task with the tag `design` and confirmed it participated correctly in filtering.
+- Confirmed that searching for `des` in the Tag field did not match `design`, which is expected because tag filtering uses exact matching rather than substring matching.
+- Used Clear and confirmed all filter controls reset and the full board returned.
+- Confirmed the existing board, cards, tags, assignees, priorities, and Edit controls continued to render correctly.
+
+**Result**
+
+- All planned frontend manual checks passed.
+- Search and combined filters behaved as expected.
+- Search and Assignee used case-insensitive substring matching.
+- Tag filtering remained case-insensitive exact matching.
+- Multiple active filters combined correctly using AND logic.
+- No-match states displayed correctly without hiding Kanban columns.
+- Existing Feature 1 tag behavior remained compatible with Feature 2.
+
+
+### Break Test
+
+A deliberate temporary bug was introduced to verify that the automated tests would detect a regression in the new search behavior.
+
+The title-search implementation was temporarily changed from case-insensitive substring matching to exact matching.
+
+The targeted test was then run:
+
+```text
+pytest -v tests/test_tasks.py::test_list_tasks_search_matches_title_case_insensitive_substring
+```
+
+**Broken-code result**
+
+- 1 test collected.
+- 1 test failed.
+- The search for `login` returned no tasks instead of matching the title `Fix Login Bug`.
+- The failure occurred at the assertion expecting one matching task.
+
+The original substring-search implementation was then restored.
+
+The same targeted test was run again:
+
+```text
+pytest -v tests/test_tasks.py::test_list_tasks_search_matches_title_case_insensitive_substring
+```
+
+**Restored-code result**
+
+- 1 test collected.
+- 1 test passed.
+- 0 tests failed.
+
+The complete regression suite was then run:
+
+```text
+pytest -v
+```
+
+**Final regression result**
+
+- 37 tests collected.
+- 37 tests passed.
+- 0 tests failed.
+
+**Result**
+
+The Break Test demonstrated that the automated test protects the required case-insensitive substring-search behavior. The deliberately introduced regression was detected, and after restoring the correct implementation, both the targeted test and the complete test suite passed.

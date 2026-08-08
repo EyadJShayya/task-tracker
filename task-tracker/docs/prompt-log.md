@@ -411,3 +411,576 @@ Claude also noted that backend de-duplication remains authoritative, so values s
 - Reviewed the actual Git diff for `frontend/index.html`.
 - Ran the full pytest suite after the frontend implementation: 27 tests passed, 0 failed.
 - Performed manual browser verification for task creation, tag display, editing, clearing tags, validation errors, tag filtering, filter clearing, filter persistence after edit, and drag-and-drop behavior.
+
+
+---
+
+## Feature 2 – Search + Combined Filters
+
+### Prompt 1 – Initial Analysis and Planning
+
+#### Goal
+
+Analyze the existing backend and frontend and propose the smallest implementation plan for Search + Combined Filters before making any code changes.
+
+#### Prompt
+
+You are helping me extend an existing FastAPI Task Tracker for Feature 2: Search + Combined Filters.
+
+Feature 1 (Tags / Labels) is already implemented and verified.
+
+Current relevant behavior:
+
+- GET /tasks already supports status, priority, and tag filtering.
+- Tag filtering is case-insensitive.
+- The frontend currently has only a tag filter.
+- The board must keep all Kanban columns visible while filtering.
+- No-match results should remain a normal 200 response with an empty list.
+- Invalid enum filter values should continue returning 422 where FastAPI/Pydantic already validates them.
+
+Feature 2 requirements:
+
+- Add text search across task title and description.
+- Search should be case-insensitive.
+- Add assignee filtering.
+- Support combinations of search, status, priority, assignee, and tag.
+- All active filters must use AND logic.
+- Keep the existing GET /tasks endpoint; do not create a separate search endpoint.
+- Add a compact frontend search/filter bar above the board.
+- Keep existing board columns visible and preserve clear empty/no-match states.
+- Add a Clear action that restores the full board.
+
+Your task is ONLY to analyze the existing project.
+
+Please:
+
+1. Inspect the current backend and frontend implementation relevant to searching and filtering.
+2. Identify the exact files/functions that would need to change.
+3. Explain the smallest backend plan.
+4. Explain the smallest frontend plan.
+5. Identify risks or edge cases, especially:
+   - combining filters correctly with AND logic
+   - blank search/assignee values
+   - case-insensitive matching
+   - preserving the existing tag filter behavior
+   - keeping filters active after board refreshes
+   - no-match empty states
+   - not breaking drag-and-drop or existing status behavior
+6. Suggest a focused pytest test set.
+7. Suggest a focused manual browser verification set.
+
+Constraints:
+
+- Do NOT write or modify code yet.
+- Do NOT create a new search endpoint.
+- Do NOT add libraries or frameworks.
+- Do NOT refactor unrelated code.
+- Do NOT redesign the board.
+- Keep the implementation small and consistent with the current architecture.
+
+#### AI Response Summary
+
+Claude inspected the existing backend and frontend filtering flow. It identified `app/main.py`, `app/storage.py`, `frontend/index.html`, and `tests/test_tasks.py` as the only files that needed changes.
+
+It proposed adding `search` and `assignee` to the existing `GET /tasks` flow, keeping status and priority as exact enum filters, keeping tag behavior unchanged, and applying filters sequentially so active filters use AND logic.
+
+For the frontend, Claude proposed extending the existing tag filter bar with Search, Status, Priority, and Assignee rather than creating a second filter bar.
+
+It also identified risks involving blank enum query values, nullable assignees, nullable descriptions during search, filter persistence after refreshes, and filtered empty states.
+
+#### Accepted
+
+- Reuse the existing `GET /tasks` endpoint.
+- Add Search across title and description.
+- Add Assignee filtering.
+- Preserve existing Status, Priority, and Tag filtering.
+- Use AND behavior for combined filters.
+- Extend the existing frontend filter bar.
+- Keep all Kanban columns visible.
+- Preserve `No matches` behavior.
+- Avoid changes to drag-and-drop and status-transition logic.
+
+#### Edited
+
+- Search behavior was clarified to case-insensitive substring matching.
+- Assignee behavior was clarified to case-insensitive substring matching.
+- The initial automated test proposal was reduced to a smaller focused set.
+
+#### Rejected
+
+- Creating a separate search endpoint.
+- Adding libraries or frameworks.
+- Redesigning the board.
+- Refactoring unrelated filtering or task behavior.
+
+#### Verification
+
+The plan was reviewed against the existing code and project requirements before any implementation was allowed.
+
+---
+
+### Prompt 2 – Refined Planning
+
+#### Goal
+
+Lock down exact filter semantics and reduce the implementation/test scope before coding.
+
+#### Prompt
+
+Your analysis is mostly accepted.
+
+I confirm these Feature 2 decisions:
+
+1. Search should use case-insensitive substring matching across both title and description.
+2. Status should remain an exact enum filter.
+3. Priority should remain an exact enum filter.
+4. Assignee should use case-insensitive substring matching.
+5. Tag should keep its existing case-insensitive exact-match behavior.
+6. All active filters must combine with AND logic.
+7. Blank search and assignee values should behave as no filter.
+8. Empty status/priority values must be omitted from the query string rather than sent as blank values.
+9. No-match results must return 200 with an empty list.
+10. Keep the existing GET /tasks endpoint; do not create a new endpoint.
+
+Reduce the initial pytest scope to these focused cases:
+
+- search title, case-insensitive substring
+- search description, case-insensitive
+- search no match returns 200 with []
+- assignee filter is case-insensitive substring
+- blank search/assignee behave as no filter
+- search + status + priority use AND logic
+- all filters together return only the full match
+- combined filters with no match return 200 with []
+- invalid status returns 422
+
+Keep the frontend scope small:
+
+- extend the existing filter bar rather than creating a second one
+- add Search, Status, Priority, Assignee, and keep Tag
+- one Apply/Filter action and one Clear action
+- keep all Kanban columns visible
+- preserve “No matches” behavior
+- keep filters active after board refreshes
+- do not change drag-and-drop or status-transition logic
+
+Do not modify code yet.
+
+Return a final concise implementation plan listing only:
+
+- files/functions to change,
+- backend behavior,
+- frontend behavior,
+- focused tests,
+- behavior deliberately left unchanged.
+
+#### AI Response Summary
+
+Claude incorporated the confirmed matching rules and returned a focused implementation plan.
+
+It proposed:
+- Search as case-insensitive substring matching across title and description.
+- Assignee as case-insensitive substring matching.
+- Status and Priority as exact enum filters.
+- Tag as the existing case-insensitive exact-match filter.
+- Sequential filtering to provide AND behavior.
+
+For the frontend, it proposed replacing the single tag-filter state with combined filter state and building query parameters only for active values.
+
+#### Accepted
+
+- All confirmed filter semantics.
+- Blank Search and Assignee meaning “no filter.”
+- Omitting empty Status and Priority query parameters.
+- One combined filter bar.
+- One Filter action and one Clear action.
+- Filter state surviving normal board refreshes.
+
+#### Edited
+
+- Test scope reduced to the focused Feature 2 cases.
+- Frontend scope kept intentionally small.
+
+#### Rejected
+
+- Live filtering.
+- Client-side filtering.
+- Changes to drag-and-drop or status-transition logic.
+- Any change to Feature 1 tag semantics.
+
+#### Verification
+
+The refined plan was reviewed before moving to final approval.
+
+---
+
+### Prompt 3 – Final Plan Corrections
+
+#### Goal
+
+Correct two inaccuracies in Claude's refined plan and confirm the exact backend implementation scope.
+
+#### Prompt
+
+The implementation plan is approved with two small corrections:
+
+1. You listed 10 focused tests, not 9. Use the 10 tests exactly as listed.
+2. Do not describe the new storage parameters as "keyword-only" unless the existing function signature already enforces that. Simply add optional `search` and `assignee` parameters while preserving existing call behavior.
+
+Everything else in the plan is accepted.
+
+Do not modify code yet.
+
+Return only a short confirmation of the final approved scope and the exact files that will be modified during the backend implementation step.
+
+#### AI Response Summary
+
+Claude accepted both corrections.
+
+It confirmed:
+- the focused test count is 10;
+- the existing function parameters are ordinary parameters with defaults, not keyword-only;
+- only `app/storage.py`, `app/main.py`, and `tests/test_tasks.py` would be modified during the backend implementation step.
+
+Frontend work remained deferred.
+
+#### Accepted
+
+- Corrected test count of 10.
+- Corrected description of the existing function signature.
+- Final backend scope.
+- Frontend deferred until backend verification was complete.
+
+#### Edited
+
+- Test-count description corrected.
+- “Keyword-only” wording removed.
+
+#### Rejected
+
+- The incorrect count of 9 tests.
+- The incorrect description of existing parameters as keyword-only.
+
+#### Verification
+
+The corrections were checked against the actual code before backend implementation began.
+
+---
+
+### Prompt 4 – Backend Implementation
+
+#### Goal
+
+Implement the approved Feature 2 backend and tests while leaving the frontend untouched.
+
+#### Prompt
+
+Implement the approved backend plan for Feature 2: Search + Combined Filters.
+
+Modify only:
+
+- app/storage.py
+- app/main.py
+- tests/test_tasks.py
+
+Required backend behavior:
+
+1. Extend GET /tasks with optional:
+
+- search
+- assignee
+
+2. Search behavior
+
+- Case-insensitive substring match.
+- Search across both title and description.
+- Blank/whitespace-only search behaves as no filter.
+- Guard description with `(task.description or "")` so a null description cannot crash search.
+
+3. Assignee behavior
+
+- Case-insensitive substring match.
+- Blank/whitespace-only assignee behaves as no filter.
+- Tasks with assignee = None must be skipped safely.
+
+4. Existing filters
+
+- Status remains exact enum filtering.
+- Priority remains exact enum filtering.
+- Tag remains its existing case-insensitive exact-match behavior.
+- Do not refactor or alter tag-filter semantics.
+
+5. Combined filtering
+
+- All active filters must use AND logic.
+- No-match results return 200 with an empty list.
+- Invalid status values continue returning 422 via existing FastAPI enum validation.
+- Keep the existing GET /tasks endpoint; do not add another endpoint.
+
+6. Tests
+
+Add exactly these 10 focused pytest tests:
+
+- test_list_tasks_search_matches_title_case_insensitive_substring
+- test_list_tasks_search_matches_description_case_insensitive
+- test_list_tasks_search_no_match_returns_200_and_empty_list
+- test_list_tasks_filter_by_assignee_is_case_insensitive_substring
+- test_list_tasks_blank_search_returns_all_tasks
+- test_list_tasks_blank_assignee_returns_all_tasks
+- test_list_tasks_search_status_and_priority_use_and_logic
+- test_list_tasks_all_filters_combined_returns_only_full_match
+- test_list_tasks_combined_filters_no_match_returns_200_and_empty_list
+- test_list_tasks_invalid_status_returns_422
+
+Constraints:
+
+- Do not modify frontend/index.html yet.
+- Do not modify app/models.py.
+- Do not modify app/business_rules.py.
+- Do not add libraries or frameworks.
+- Do not refactor unrelated code.
+- Keep the implementation small and consistent with the current architecture.
+- Existing tag-filter tests must continue to pass unchanged.
+
+After making the changes:
+
+1. Summarize exactly what changed by file.
+2. Run the relevant tests.
+3. Do not claim tests passed unless you actually ran them.
+4. Show any failures exactly as they occurred.
+
+#### AI Response Summary
+
+Claude modified only the approved backend files.
+
+In `app/storage.py`, it added optional `search` and `assignee` filters. Search performs case-insensitive substring matching across title and description. Assignee performs case-insensitive substring matching and safely skips unassigned tasks.
+
+In `app/main.py`, it added optional `search` and `assignee` query parameters to the existing `GET /tasks` route.
+
+In `tests/test_tasks.py`, it added the 10 approved tests and left the existing tag tests unchanged.
+
+Claude reported that all 37 tests passed.
+
+#### Accepted
+
+- Backend changes limited to the approved files.
+- Search and Assignee behavior.
+- AND behavior across combined filters.
+- Preservation of existing Status, Priority, and Tag behavior.
+- Ten new focused tests.
+
+#### Edited
+
+- Claude's own test report was independently verified rather than accepted on trust.
+
+#### Rejected
+
+- No unrelated backend refactors were accepted.
+- No frontend changes were allowed during this step.
+
+#### Verification
+
+The actual diff was reviewed.
+
+Then the full suite was independently run:
+
+```text
+37 tests collected
+37 tests passed
+0 tests failed
+```
+
+Manual Swagger verification also confirmed:
+- title search,
+- Assignee substring filtering,
+- combined filtering across all five fields,
+- no-match combinations returning `200` with `[]`.
+
+---
+
+### Prompt 5 – Frontend Implementation
+
+#### Goal
+
+Expose the verified backend Search + Combined Filters behavior through the existing frontend.
+
+#### Prompt
+
+Implement only the approved frontend portion of Feature 2: Search + Combined Filters.
+
+The backend is already implemented and verified.
+
+Current backend GET /tasks supports:
+
+- search: case-insensitive substring match across title and description
+- status: exact enum filter
+- priority: exact enum filter
+- assignee: case-insensitive substring match
+- tag: existing case-insensitive exact-match filter
+
+All active filters use AND logic.
+
+Modify only:
+
+- frontend/index.html
+
+Requirements:
+
+1. Extend the existing tag filter bar. Do not create a second filter bar.
+
+2. The filter bar must contain:
+
+- Search text input
+- Status select
+- Priority select
+- Assignee text input
+- existing Tag text input
+- one Filter/Apply button
+- one Clear button
+
+3. Status options:
+
+- All / empty
+- ToDo
+- InProgress
+- Done
+
+4. Priority options:
+
+- All / empty
+- Low
+- Medium
+- High
+
+5. Replace the existing single activeTag state with filter state covering:
+
+- search
+- status
+- priority
+- assignee
+- tag
+
+6. fetchTasks() must build the GET /tasks query string from the active filters.
+
+- Send only non-empty values.
+- In particular, do not send blank status or priority query parameters because FastAPI enum validation would return 422.
+- URL-encode query values appropriately.
+
+7. Applying filters:
+
+- Read all five controls.
+- Store the active filter state.
+- Reload the board.
+- Multiple filters must be sent together so the backend can apply AND logic.
+
+8. Clearing filters:
+
+- Reset all five controls.
+- Reset active filter state.
+- Reload the full board.
+
+9. Empty states:
+
+- Keep all Kanban columns visible.
+- When any filter is active and a lane has no matching tasks, show "No matches".
+- With no filters active, retain the existing "No tasks" behavior.
+
+10. Refresh behavior:
+
+- Active filters must remain applied when the board refreshes after task creation/editing.
+- Do not reset filters during normal refreshes.
+
+11. Preserve existing behavior:
+
+- Do not modify drag-and-drop logic.
+- Do not modify status-transition logic.
+- Do not modify task creation/editing behavior.
+- Do not modify tag parsing or validation behavior from Feature 1.
+- Do not modify backend files.
+- Do not add libraries or frameworks.
+- Do not perform unrelated refactors or redesign the board.
+
+After implementation:
+
+1. Summarize exactly what changed.
+2. Identify any risks or behavior we should manually verify.
+3. Do not modify any other files.
+
+#### AI Response Summary
+
+Claude modified only `frontend/index.html`.
+
+The existing tag-only filter bar was extended with:
+- Search,
+- Status,
+- Priority,
+- Assignee,
+- Tag,
+- Filter,
+- Clear.
+
+The previous `activeTag` state was replaced with shared filter state for all five filters.
+
+`fetchTasks()` now builds the query string using `URLSearchParams` and sends only non-empty filter values.
+
+The empty-lane logic was updated so any active filter causes empty lanes to display `No matches`.
+
+Filter and Clear actions now operate across all five controls.
+
+Claude reported that drag-and-drop, status transitions, task creation/editing, Feature 1 tag parsing, and backend files were left unchanged.
+
+#### Accepted
+
+- Extending the existing filter bar.
+- Shared state across all five filters.
+- `URLSearchParams` for query construction.
+- Omitting empty values.
+- One combined Filter action.
+- One Clear action.
+- Preserving all Kanban columns.
+- Preserving `No matches` behavior.
+- Keeping filters active after refreshes.
+- Leaving existing task and drag/drop behavior unchanged.
+
+#### Edited
+
+- The implementation was manually reviewed after Claude completed it.
+- The frontend was exercised with multiple combinations rather than relying only on Claude's syntax check.
+- The difference between substring Search/Assignee behavior and exact Tag behavior was explicitly confirmed during manual testing.
+
+#### Rejected
+
+- No live search.
+- No debounce.
+- No client-side filtering.
+- No changes to Feature 1 tag semantics.
+- No changes to drag-and-drop or status transitions.
+- No unrelated UI redesign.
+
+#### Verification
+
+The frontend diff was reviewed.
+
+The full regression suite was run again:
+
+```text
+37 passed
+```
+
+Manual browser verification confirmed:
+- Search worked.
+- Status filtering worked.
+- Priority filtering worked.
+- Assignee substring filtering worked.
+- Tag exact matching remained unchanged.
+- Combined filters used AND behavior.
+- All Kanban columns stayed visible.
+- Empty filtered lanes displayed `No matches`.
+- Clear restored the full board.
+- Existing task creation and tag behavior continued to work.
+
+The Feature 2 Break Test also confirmed that the search test detects a regression when substring matching is temporarily replaced with exact matching.
+
+After restoration:
+- the targeted test passed;
+- the complete suite passed with 37 tests.
