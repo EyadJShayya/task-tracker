@@ -345,14 +345,3 @@ The mid-course project deliverables live in [`docs/midcourse/`](docs/midcourse/)
 | `prompt-log.md` | The prompts used, with refinements and review steps |
 | `verification.md` | Automated and manual verification records, including break tests |
 | `reflection.md` | Reflection on the process |
-
-## Known limitations
-
-- **No persistence.** Tasks live in a module-level dictionary; restarting the server clears every task. `backend/data/tasks.json` is an unused placeholder — nothing reads or writes it.
-- `backend/routes/`, `backend/services/` and `backend/storage/` are empty placeholder packages. All working code is in `app/`.
-- The test dependencies (`pytest`, `httpx`) are not listed in `requirements.txt` and must be installed separately.
-- The frontend can create, edit and drag tasks, but has no delete control — and `DELETE` is not in the CORS allow-list, so deleting requires the API directly (curl, PowerShell, or Swagger UI).
-- CORS only permits the two port-5500 origins, so the frontend has to be served from that port.
-- `GET /tasks` returns every match at once: no pagination, and no sort parameter. The board sorts by priority then id in the browser.
-- Tag filtering accepts a single tag only, and matches exactly — there is no multi-tag or partial-tag filter.
-- No authentication, authorization, or per-user data: every client sees the same board.
