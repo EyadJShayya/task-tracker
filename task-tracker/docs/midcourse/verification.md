@@ -318,3 +318,36 @@ pytest -v
 **Result**
 
 The Break Test demonstrated that the automated test protects the required case-insensitive substring-search behavior. The deliberately introduced regression was detected, and after restoring the correct implementation, both the targeted test and the complete test suite passed.
+
+
+## Behavior Contract Before and After Refactor
+
+The existing Task Tracker behavior was treated as a behavior contract that had to remain valid while the two mid-course features were added and refined.
+
+### Before the feature work
+
+Before implementing Feature 1, the existing application behavior was verified through the baseline test suite and manual browser checks:
+
+- All 18 existing pytest tests passed.
+- Existing task creation and editing worked.
+- Existing Status, Priority, and Assignee behavior worked.
+- Existing valid status transitions succeeded.
+- Existing invalid status transitions were rejected as expected.
+- The frontend loaded and displayed tasks correctly.
+
+### After the feature work and focused refinements
+
+After implementing and refining both features, the behavior contract was checked again:
+
+- The complete regression suite passed with 37 tests.
+- Existing task creation and editing continued to work.
+- Existing Status, Priority, and Assignee behavior remained working.
+- Existing status-transition rules remained unchanged.
+- Existing drag-and-drop behavior remained working.
+- Feature 1 tag behavior continued to work after Feature 2 was added.
+- All Kanban columns continued to render correctly.
+- No unrelated existing behavior was intentionally changed during the feature work.
+
+### Result
+
+The baseline behavior remained intact after the feature implementations and focused refinements. The final full regression suite completed with 37 passed and 0 failed.

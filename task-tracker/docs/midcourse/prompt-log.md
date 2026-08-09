@@ -2,6 +2,24 @@
 
 ## Feature 1 – Tags / Labels
 
+### Weak Prompt → Stronger Prompt Example
+
+Before beginning Feature 1, I considered how a vague prompt could give the AI too much freedom and lead to unnecessary assumptions or changes.
+
+#### Weak Prompt
+
+> Add tags to the Task Tracker. Update the backend and add tests.
+
+#### Why the Prompt Was Weak
+
+This prompt gives the general feature goal but does not define how tags should be represented or validated. It does not specify PATCH behavior, tag filtering, edge cases, test scope, or which existing behavior must remain unchanged. It also asks for implementation immediately without first inspecting the existing project.
+
+#### Stronger Prompt
+
+I rewrote this into **Prompt 1 – Backend Analysis and Planning** below. Instead of immediately asking the AI to implement the feature, the stronger prompt first asks it to inspect the existing project and propose a small implementation plan. It defines the expected tag behavior and validation rules, identifies important PATCH and filtering requirements, asks for risks and focused pytest tests, and explicitly prevents code changes and unrelated refactoring.
+
+This stronger prompt gave me a response that I could inspect, verify, and refine before allowing implementation.
+
 ### Prompt 1 – Backend Analysis and Planning
 
 #### Goal
@@ -148,7 +166,6 @@ Claude incorporated the confirmed API decisions and produced a final implementat
 Reviewed the refined implementation plan against the project requirements and confirmed that it remains small, uses the existing architecture, avoids unnecessary complexity, and satisfies the selected Tags / Labels feature requirements.
 
 
----
 
 ### Prompt 3 – Frontend Analysis and Planning
 
@@ -241,7 +258,6 @@ Claude also identified several frontend risks, including accidentally wiping tag
 
 Reviewed Claude's proposed frontend plan against the existing backend contract and the project scope before allowing any frontend code changes.
 
----
 
 ### Prompt 4 – Refined Frontend Planning
 
@@ -416,6 +432,16 @@ Claude also noted that backend de-duplication remains authoritative, so values s
 ---
 
 ## Feature 2 – Search + Combined Filters
+
+### Weak Prompt → Stronger Prompt Example
+
+Before writing the detailed Feature 2 prompts, a weak version could have been:
+
+> Add search and filters to the Task Tracker. Update the backend and frontend so users can search and filter tasks, and add tests for it.
+
+This prompt is too broad because it does not define which fields should be searchable or filterable, how matching should work, how multiple filters should combine, what existing behavior must be preserved, or what files and parts of the application are allowed to change. It also asks for implementation immediately without first inspecting the existing project.
+
+I rewrote this into **Prompt 1 – Initial Analysis and Planning** below. The stronger prompt first asks the AI to inspect the existing implementation without modifying code, defines the required Search + Combined Filters behavior, sets scope constraints, and asks for risks and focused verification cases before implementation.
 
 ### Prompt 1 – Initial Analysis and Planning
 
@@ -796,7 +822,6 @@ Manual Swagger verification also confirmed:
 - combined filtering across all five fields,
 - no-match combinations returning `200` with `[]`.
 
----
 
 ### Prompt 5 – Frontend Implementation
 

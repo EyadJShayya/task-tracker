@@ -55,52 +55,57 @@ During planning, the AI identified several behaviors that required clarification
 
 ## Feature 2: Search + Combined Filters
 
-### User Story
+### Story 1 — Search tasks by text
 
-As a user, I want to search and filter tasks using multiple criteria so that I can quickly find the tasks relevant to me while keeping the Kanban board structure visible.
+As a user, I want to search tasks by title or description so that I can quickly find tasks related to specific work.
 
-### Acceptance Criteria
+#### Acceptance criteria
 
 - The user can search tasks by title or description.
-- Search is case-insensitive and supports partial text matches.
+- Search is case-insensitive.
+- Search supports partial text matches.
+- Blank or whitespace-only search behaves as no filter.
+- A search with no matching tasks returns `200 OK` with an empty list.
+
+### Story 2 — Filter tasks by task properties
+
+As a user, I want to filter tasks by status, priority, assignee, or tag so that I can narrow the board to relevant tasks.
+
+#### Acceptance criteria
+
 - The user can filter tasks by Status.
 - The user can filter tasks by Priority.
 - The user can filter tasks by Assignee.
 - Assignee filtering is case-insensitive and supports partial matches.
 - The user can filter tasks by Tag.
-- Tag filtering remains case-insensitive and uses exact tag matching.
-- Search, Status, Priority, Assignee, and Tag filters can be used individually or combined.
-- When multiple filters are active, a task must satisfy all active filters to be returned.
-- Blank or whitespace-only Search and Assignee values behave as no filter.
-- Empty Status and Priority selections are treated as no filter.
-- A filter combination with no matching tasks returns an empty result without producing an error.
+- Tag filtering preserves the existing case-insensitive exact-match behavior from Feature 1.
+- Blank or whitespace-only Assignee values behave as no filter.
+- Empty Status and Priority selections behave as no filter.
 - Invalid Status or Priority values continue to be rejected by backend validation.
+
+### Story 3 — Combine multiple filters
+
+As a user, I want to combine search and filtering criteria so that I can narrow the task list more precisely.
+
+#### Acceptance criteria
+
+- Search, Status, Priority, Assignee, and Tag can be used individually or together.
+- When multiple filters are active, a task must satisfy all active filters.
+- A combination with no matching tasks returns `200 OK` with an empty list.
+- Existing tag-filter behavior remains unchanged when combined with the new filters.
+
+### Story 4 — Use filters without losing the Kanban board context
+
+As a user, I want filtering to preserve the Kanban board structure so that I can understand filtered results by task status.
+
+#### Acceptance criteria
+
 - All Kanban columns remain visible while filters are active.
-- Empty columns display `No matches` while filtering.
+- A column with no matching tasks displays `No matches` while filtering.
 - With no active filters, the existing `No tasks` empty state is preserved.
-- The user can clear all filters with a single Clear action and restore the full board.
+- The user can clear all filters with one Clear action and restore the full board.
 - Active filters remain applied during normal board refreshes.
-- Existing task creation, editing, tag behavior, drag-and-drop, and status-transition behavior continue to work.
-
-### Verification Criteria
-
-The feature is considered complete when:
-
-- Automated tests verify title and description search.
-- Automated tests verify case-insensitive Assignee substring filtering.
-- Automated tests verify blank Search and Assignee behavior.
-- Automated tests verify AND logic across combined filters.
-- Automated tests verify no-match behavior.
-- Automated tests verify invalid Status validation.
-- Existing Feature 1 tag-filter tests continue to pass unchanged.
-- Manual FastAPI Swagger checks confirm Search, Assignee, and combined-filter behavior.
-- Manual browser checks confirm Search, Status, Priority, Assignee, and Tag filtering.
-- Manual browser checks confirm multiple filters work together using AND logic.
-- Manual browser checks confirm all Kanban columns remain visible and filtered empty lanes display `No matches`.
-- Manual browser checks confirm Clear restores the full board.
-- The complete regression suite passes with all 37 tests.
-- A Break Test demonstrates that the automated search test detects a deliberate regression from substring matching to exact matching.
-- After restoring the correct implementation, the targeted test and complete regression suite pass again.
+- Existing task creation, editing, drag-and-drop, and status-transition behavior remain unchanged.
 
 ### Corrected AI Assumptions
 

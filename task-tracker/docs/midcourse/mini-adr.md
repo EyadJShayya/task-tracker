@@ -31,7 +31,7 @@ Backend behavior:
 - Omitting `tags` during PATCH preserves the existing tags.
 - Sending `tags: []` removes all tags.
 - Sending `tags: null` is rejected with HTTP 422.
-- `GET /tasks?tag=...` performs case-insensitive tag filtering.
+- `GET /tasks?tag=...` performs case-insensitive exact-match tag filtering.
 
 Frontend behavior:
 
