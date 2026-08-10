@@ -39,6 +39,7 @@ task-tracker/
 │   ├── test_tasks.py       # pytest suite for the API (37 tests)
 │   └── verify_a.py         # Standalone print-based model validation checks
 ├── docs/
+│   ├── decisions.md        # Technical decision notes
 │   └── midcourse/          # Mid-course project documentation
 ├── Dockerfile              # Multi-stage image for the API
 ├── .dockerignore
@@ -369,6 +370,14 @@ Delete it — note `-i`, since a `204` has no body to print:
 ```bash
 curl -i -X DELETE http://localhost:8000/tasks/<id>
 ```
+
+## Technical decision notes
+
+[`docs/decisions.md`](docs/decisions.md) records decisions that are already visible in the code, along with the alternatives considered and what each choice costs.
+
+| Note | Scope |
+|---|---|
+| Dockerfile Design | `Dockerfile`, `.dockerignore` — what goes in the image, how it is built, who it runs as |
 
 ## Mid-course documentation
 
