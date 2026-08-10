@@ -17,6 +17,7 @@ def add_task(payload: TaskCreate) -> TaskResponse:
         status=payload.status,
         priority=payload.priority,
         assignee=payload.assignee,
+        tags=payload.tags,
         created_at=now,
         updated_at=now,
     )
@@ -27,12 +28,41 @@ def add_task(payload: TaskCreate) -> TaskResponse:
 def get_all_tasks(
     status: Optional[TaskStatus] = None,
     priority: Optional[TaskPriority] = None,
+    tag: Optional[str] = None,
+    search: Optional[str] = None,
+    assignee: Optional[str] = None,
 ) -> list[TaskResponse]:
     tasks = list(_tasks.values())
     if status is not None:
         tasks = [task for task in tasks if task.status == status]
     if priority is not None:
         tasks = [task for task in tasks if task.priority == priority]
+    # A blank `?tag=` is treated as no tag filter at all.
+    wanted_tag = tag.strip().lower() if tag is not None else ""
+    if wanted_tag:
+        tasks = [
+            task
+            for task in tasks
+            if any(existing.lower() == wanted_tag for existing in task.tags)
+        ]
+    # Like `?tag=`, a blank `?search=` / `?assignee=` means no filter at all.
+    wanted_search = search.strip().lower() if search is not None else ""
+    if wanted_search:
+        tasks = [
+            task
+            for task in tasks
+            if wanted_search in task.title.lower()
+            or wanted_search in (task.description or "").lower()
+        ]
+    wanted_assignee = assignee.strip().lower() if assignee is not None else ""
+    if wanted_assignee:
+        # `assignee` is nullable, so unassigned tasks simply never match.
+        tasks = [
+            task
+            for task in tasks
+            if task.assignee is not None
+            and wanted_assignee in task.assignee.lower()
+        ]
     return tasks
 
 
@@ -46,6 +76,7 @@ def update_task(task_id: str, payload: TaskUpdate) -> Optional[TaskResponse]:
         return None
 
     updates = payload.model_dump(exclude_unset=True)
+    
     if not updates:
         return existing
 

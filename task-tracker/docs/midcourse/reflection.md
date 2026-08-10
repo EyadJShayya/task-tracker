@@ -1,0 +1,13 @@
+# Reflection
+
+For this project, I used Claude as the main AI coding assistant and ChatGPT as a second assistant for reviewing the development process, discussing decisions, organizing verification, and preparing documentation. I followed the course workflow of **Ask → Inspect → Run → Test → Refine**. An important part of my approach was not allowing the AI to move directly from a prompt to an accepted solution. I regularly stopped between stages to inspect its suggestions, correct assumptions, restrict the scope, review code changes, and independently verify the results.
+
+AI was especially helpful during the initial analysis of both features. For Tags / Labels, Claude quickly identified the relevant FastAPI models, storage logic, endpoint, tests, and frontend areas. For Search + Combined Filters, it recognized that the existing `GET /tasks` endpoint could be extended instead of creating a new search endpoint. This helped me understand the impact of each feature and keep the implementations small.
+
+At the same time, AI sometimes slowed the process because its output still required careful checking. For example, Claude described a Feature 2 test plan as containing 9 tests even though it listed 10. It also incorrectly described existing storage parameters as “keyword-only.” I caught both issues during review and required Claude to correct the plan before implementation. In Feature 1, I also corrected the reported baseline from 15 tests to the actual 18 tests.
+
+My interventions also changed functional decisions. I explicitly defined that duplicate tags should be removed case-insensitively, `tags: []` should remove all tags, and `tags: null` should return 422. For Feature 2, I kept Tag filtering as case-insensitive exact matching while defining Search and Assignee as case-insensitive substring matching. I also reduced suggested test scopes and rejected unnecessary endpoints, refactoring, libraries, and UI additions.
+
+I did not rely only on AI-reported test results. I independently ran pytest, manually tested backend behavior through FastAPI Swagger, reviewed the frontend in the browser with many filter combinations, checked existing behavior for regressions, and reviewed the generated code. I also performed a Break Test for each feature by deliberately introducing a bug, confirming that the targeted automated test failed, restoring the correct implementation, and rerunning the full suite.
+
+The main lesson from this project was that AI was most effective as a development assistant rather than an authority. **Ask → Inspect → Run → Test → Refine** gave me a structured way to use AI while keeping the implementation decisions, review, testing, and final acceptance under my control.

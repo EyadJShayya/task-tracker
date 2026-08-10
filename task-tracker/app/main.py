@@ -52,8 +52,17 @@ def list_tasks(
     # `fastapi.status` module imported above.
     status_filter: Optional[TaskStatus] = Query(default=None, alias="status"),
     priority: Optional[TaskPriority] = Query(default=None),
+    tag: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    assignee: Optional[str] = Query(default=None),
 ) -> list[TaskResponse]:
-    return storage.get_all_tasks(status=status_filter, priority=priority)
+    return storage.get_all_tasks(
+        status=status_filter,
+        priority=priority,
+        tag=tag,
+        search=search,
+        assignee=assignee,
+    )
 
 
 @app.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED, tags=["tasks"])

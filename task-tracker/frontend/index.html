@@ -171,6 +171,82 @@
             outline-offset: 2px;
         }
 
+        /* ---- Filter bar ---- */
+        /* Sits above the board and drives GET /tasks?search=&status=&... — the
+           backend does the matching and ANDs the active filters, so this is
+           only a set of controls, not a client-side filter. */
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0 0 16px;
+        }
+
+        /* Keeps each label glued to its own control once the bar wraps, which
+           it does as soon as there is more than one filter on the row. */
+        .filter-field {
+            display: flex;
+            align-items: center;
+            flex: 1 1 200px;
+            gap: 6px;
+            min-width: 0;
+            max-width: 280px;
+        }
+
+        .filter-bar label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .filter-bar input,
+        .filter-bar select {
+            font: inherit;
+            font-size: 14px;
+            flex: 1 1 auto;
+            min-width: 0;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            padding: 7px 12px;
+            transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+        }
+
+        /* Same substitution as the modal's selects: native chrome cannot be
+           styled to match, so it is replaced with our own chevron. */
+        .filter-bar select {
+            appearance: none;
+            padding-right: 30px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%235c6675' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .filter-bar select {
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%239aa5b4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            }
+        }
+
+        .filter-bar input::placeholder {
+            color: var(--text-subtle);
+        }
+
+        .filter-bar input:focus,
+        .filter-bar select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--ring);
+            outline: none;
+        }
+
+        .filter-bar .btn {
+            font-size: 13px;
+            padding: 7px 14px;
+        }
+
         /* ---- Board ---- */
         /* One lane per status: single column on small screens, three on desktop. */
         #task-list {
@@ -278,6 +354,27 @@
             margin: 6px 0 0;
             font-size: 13px;
             color: var(--text-muted);
+        }
+
+        /* ---- Tag chips ---- */
+        /* Display only: the same pill geometry as .badge, but quiet and without
+           the leading dot, so tags read as metadata rather than as priority. */
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0 0;
+        }
+
+        .tag {
+            font-size: 11px;
+            font-weight: 500;
+            background: var(--lane);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-pill);
+            color: var(--text-muted);
+            padding: 2px 9px;
+            white-space: nowrap;
         }
 
         .card-footer {
@@ -726,6 +823,45 @@
     </header>
     <div class="container">
         <h2>Tasks</h2>
+        <!-- Submitting reloads the board through GET /tasks with one query
+             parameter per non-empty control; Clear drops all of them. The
+             backend decides what matches and ANDs the active filters.
+             The "All" options carry value="" so they read as "not filtering"
+             rather than as a status/priority the enum would have to accept. -->
+        <form id="task-filter" class="filter-bar" novalidate>
+            <div class="filter-field">
+                <label for="field-filter-search">Search</label>
+                <input type="text" id="field-filter-search" name="search" placeholder="Title or description" autocomplete="off">
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-status">Status</label>
+                <select id="field-filter-status" name="status">
+                    <option value="">All</option>
+                    <option value="ToDo">To Do</option>
+                    <option value="InProgress">In Progress</option>
+                    <option value="Done">Done</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-priority">Priority</label>
+                <select id="field-filter-priority" name="priority">
+                    <option value="">All</option>
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-assignee">Assignee</label>
+                <input type="text" id="field-filter-assignee" name="assignee" placeholder="Filter by assignee" autocomplete="off">
+            </div>
+            <div class="filter-field">
+                <label for="field-filter-tag">Tag</label>
+                <input type="text" id="field-filter-tag" name="tag" placeholder="Filter by tag" autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn--secondary">Filter</button>
+            <button type="button" id="filter-clear" class="btn btn--secondary">Clear</button>
+        </form>
         <p id="board-notice" class="board-notice" role="alert" hidden></p>
         <ul id="task-list">
             <!-- Tasks will be dynamically added here -->
@@ -785,6 +921,15 @@
                     <input type="text" id="field-assignee" name="assignee" autocomplete="off">
                 </div>
 
+                <div class="field">
+                    <label for="field-tags">Tags</label>
+                    <!-- Comma-separated. Split and trimmed on submit, but not
+                         de-duplicated or pruned here: the server's validator is
+                         the one authority on what a valid tag set is. -->
+                    <input type="text" id="field-tags" name="tags" placeholder="design, urgent" autocomplete="off">
+                    <p id="tags-error" class="field-error" hidden></p>
+                </div>
+
                 <div class="modal-actions">
                     <button type="button" id="modal-cancel" class="btn btn--secondary">Cancel</button>
                     <button type="submit" id="modal-submit" class="btn btn--primary">Save changes</button>
@@ -818,6 +963,22 @@
 
         let tasks = [];
 
+        // Filters currently narrowing the board; '' means "this one is off".
+        // The keys are the GET /tasks query parameter names, so this object is
+        // also the query string. Every board load reads it, so the filters
+        // survive the refresh after a create/edit.
+        const activeFilters = {
+            search: '',
+            status: '',
+            priority: '',
+            assignee: '',
+            tag: '',
+        };
+
+        function hasActiveFilters() {
+            return Object.values(activeFilters).some(value => value !== '');
+        }
+
         // Id of the card currently under the cursor, so lanes only accept our
         // own cards and not arbitrary text or files dragged in from outside.
         let draggedTaskId = null;
@@ -849,7 +1010,20 @@
         }
 
         async function fetchTasks() {
-            const response = await fetch(`${API_BASE}/tasks`, {
+            // The filters are server-side query parameters, so a filtered board
+            // is just a different GET rather than a local subset. Every active
+            // filter goes on the same request so the backend can AND them.
+            //
+            // Blank values are omitted rather than sent empty: `?status=` is a
+            // value the TaskStatus enum has to reject, so an unset select would
+            // 422 the whole request instead of meaning "no status filter".
+            const params = new URLSearchParams();
+            Object.entries(activeFilters).forEach(([name, value]) => {
+                if (value) params.set(name, value);
+            });
+            // URLSearchParams percent-encodes the values for us.
+            const query = params.toString();
+            const response = await fetch(`${API_BASE}/tasks${query ? `?${query}` : ''}`, {
                 headers: { Accept: 'application/json' },
             });
             if (!response.ok) {
@@ -1027,6 +1201,14 @@
                 card.appendChild(el('p', 'task-meta', task.description));
             }
 
+            // Display only — chips are not clickable, so they carry no filter
+            // behaviour of their own.
+            if (Array.isArray(task.tags) && task.tags.length > 0) {
+                const tagList = el('div', 'tag-list');
+                task.tags.forEach(tag => tagList.appendChild(el('span', 'tag', tag)));
+                card.appendChild(tagList);
+            }
+
             const footer = el('div', 'card-footer');
             const badgeClass = PRIORITY_CLASS[task.priority];
             footer.appendChild(el('span', badgeClass ? `badge ${badgeClass}` : 'badge', task.priority || 'None'));
@@ -1068,7 +1250,9 @@
             list.setAttribute('aria-labelledby', headingId);
 
             if (columnTasks.length === 0) {
-                list.appendChild(el('li', 'column-empty', 'No tasks'));
+                // Under any active filter an empty lane means "nothing
+                // matched", which is a different fact from "nothing here".
+                list.appendChild(el('li', 'column-empty', hasActiveFilters() ? 'No matches' : 'No tasks'));
             } else {
                 columnTasks.forEach(task => list.appendChild(renderCard(task)));
             }
@@ -1137,12 +1321,14 @@
         const modalError   = document.getElementById('modal-error');
         const titleError   = document.getElementById('title-error');
         const statusError  = document.getElementById('status-error');
+        const tagsError    = document.getElementById('tags-error');
         const taskIdInput  = document.getElementById('field-task-id');
         const titleInput   = document.getElementById('field-title');
         const descInput    = document.getElementById('field-description');
         const statusInput  = document.getElementById('field-status');
         const priorityInput = document.getElementById('field-priority');
         const assigneeInput = document.getElementById('field-assignee');
+        const tagsInput     = document.getElementById('field-tags');
         const submitButton = document.getElementById('modal-submit');
         const newTaskButton = document.getElementById('new-task');
 
@@ -1174,17 +1360,22 @@
             titleError.hidden = true;
             statusError.textContent = '';
             statusError.hidden = true;
+            tagsError.textContent = '';
+            tagsError.hidden = true;
             titleInput.removeAttribute('aria-invalid');
             statusInput.removeAttribute('aria-invalid');
+            tagsInput.removeAttribute('aria-invalid');
         }
 
         /**
-         * Route a server message to the field it is about, so a rejected title
-         * or an illegal status transition lands next to the control that caused
-         * it. Anything unattributable falls back to the form-level banner.
+         * Route a server message to the field it is about, so a rejected title,
+         * an illegal status transition or a bad tag lands next to the control
+         * that caused it. Anything unattributable falls back to the form-level
+         * banner.
          */
         function showServerError(message) {
             const target = /\btitle\b/i.test(message) ? { slot: titleError, input: titleInput }
+                : /\btags?\b/i.test(message) ? { slot: tagsError, input: tagsInput }
                 : /\bstatus\b|\btransition\b/i.test(message) ? { slot: statusError, input: statusInput }
                 : null;
 
@@ -1224,6 +1415,9 @@
             statusInput.value = task && VALID_STATUSES.has(task.status) ? task.status : 'ToDo';
             priorityInput.value = task && PRIORITY_RANK[task.priority] !== undefined ? task.priority : 'Medium';
             assigneeInput.value = task ? task.assignee || '' : '';
+            // Round-trips the stored tags as the same comma-separated text the
+            // field parses back on submit.
+            tagsInput.value = task && Array.isArray(task.tags) ? task.tags.join(', ') : '';
 
             clearModalErrors();
             setSubmitting(false);
@@ -1302,6 +1496,19 @@
          * that only touched the other fields. It rides along only when the user
          * actually picked a different lane.
          */
+        /**
+         * "a, b" -> ["a", "b"]; an empty box -> [], which is how the server is
+         * told to clear the tags (it rejects null). Blank entries between commas
+         * are kept rather than dropped, and nothing is de-duplicated here, so a
+         * malformed list is reported by the server's validator instead of being
+         * quietly repaired behind the user's back.
+         */
+        function parseTags() {
+            const raw = tagsInput.value.trim();
+            if (!raw) return [];
+            return tagsInput.value.split(',').map(part => part.trim());
+        }
+
         function buildPayload(trimmedTitle, task) {
             const payload = {
                 title: trimmedTitle,
@@ -1312,6 +1519,7 @@
                 // ...whereas an emptied assignee means "unassign", which the
                 // server models as null.
                 assignee: assigneeInput.value.trim() || null,
+                tags: parseTags(),
             };
 
             if (!task || statusInput.value !== task.status) {
@@ -1443,6 +1651,39 @@
             renderSkeleton();
             await refreshBoard();
         }
+
+        /* ---- Filter bar ---- */
+
+        // Keyed by query parameter name, matching activeFilters, so applying
+        // and clearing are both a walk over the same set of controls.
+        const filterForm = document.getElementById('task-filter');
+        const filterControls = {
+            search:   document.getElementById('field-filter-search'),
+            status:   document.getElementById('field-filter-status'),
+            priority: document.getElementById('field-filter-priority'),
+            assignee: document.getElementById('field-filter-assignee'),
+            tag:      document.getElementById('field-filter-tag'),
+        };
+
+        filterForm.addEventListener('submit', event => {
+            event.preventDefault();
+            // Read every control, so a filter the user just emptied is turned
+            // off in the same pass that turns the others on.
+            Object.entries(filterControls).forEach(([name, control]) => {
+                activeFilters[name] = control.value.trim();
+            });
+            loadBoard();
+        });
+
+        document.getElementById('filter-clear').addEventListener('click', () => {
+            // '' is the value of each select's "All" option, so this resets the
+            // selects to All and blanks the text boxes.
+            Object.entries(filterControls).forEach(([name, control]) => {
+                control.value = '';
+                activeFilters[name] = '';
+            });
+            loadBoard();
+        });
 
         loadBoard();
     })();
