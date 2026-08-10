@@ -21,7 +21,22 @@ class TaskPriority(str, Enum):
 
 
 def normalize_tags(values: list[str]) -> list[str]:
-    """Trim, validate and de-duplicate tags, keeping the first spelling seen."""
+    """Trim, validate and de-duplicate tags, keeping the first spelling seen.
+
+    Args:
+        values: The raw tag strings from the request body.
+
+    Returns:
+        list[str]: The trimmed tags in their original order, with
+            case-insensitive duplicates dropped — the first spelling wins, so
+            ``["Backend", "backend"]`` becomes ``["Backend"]``.
+
+    Raises:
+        ValueError: When a tag is blank or whitespace-only, when a tag exceeds
+            ``MAX_TAG_LENGTH`` (20) characters after trimming, or when more
+            than ``MAX_TAGS`` (5) tags remain after de-duplication. Pydantic
+            surfaces this as a ``422`` for the request.
+    """
     normalized: list[str] = []
     seen: set[str] = set()
     for value in values:
@@ -53,6 +68,18 @@ class TaskCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, value: str) -> str:
+        """Trim the title and reject blank or over-long values.
+
+        Args:
+            value: The raw title from the request body.
+
+        Returns:
+            str: The trimmed title, which is what gets stored.
+
+        Raises:
+            ValueError: When the title is empty after trimming, or longer than
+                200 characters after trimming.
+        """
         stripped = value.strip()
         if not stripped:
             raise ValueError("title must not be blank")
@@ -63,6 +90,19 @@ class TaskCreate(BaseModel):
     @field_validator("tags")
     @classmethod
     def validate_tags(cls, value: list[str]) -> list[str]:
+        """Normalize the submitted tag list.
+
+        Args:
+            value: The raw tag list. Defaults to ``[]`` when the field is
+                omitted, in which case Pydantic does not run this validator.
+
+        Returns:
+            list[str]: The normalized tags from :func:`normalize_tags`.
+
+        Raises:
+            ValueError: Propagated from :func:`normalize_tags` for a blank tag,
+                an over-long tag, or too many tags.
+        """
         return normalize_tags(value)
 
 
@@ -82,6 +122,20 @@ class TaskUpdate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, value: Optional[str]) -> Optional[str]:
+        """Trim a submitted title, passing ``None`` through untouched.
+
+        Args:
+            value: The raw title, or ``None`` when the client sent
+                ``title: null`` explicitly. An omitted ``title`` keeps the
+                field default and is not passed through this validator.
+
+        Returns:
+            Optional[str]: The trimmed title, or ``None`` unchanged.
+
+        Raises:
+            ValueError: When a title was sent and is empty after trimming, or
+                longer than 200 characters after trimming.
+        """
         if value is None:
             return value
         stripped = value.strip()
@@ -94,6 +148,23 @@ class TaskUpdate(BaseModel):
     @field_validator("tags")
     @classmethod
     def validate_tags(cls, value: Optional[list[str]]) -> list[str]:
+        """Normalize a submitted tag list, rejecting an explicit ``null``.
+
+        Args:
+            value: The raw tag list, or ``None`` when the client sent
+                ``tags: null``. Omitting ``tags`` altogether keeps the field
+                default and does not reach this validator, which is how an
+                omitted ``tags`` ends up preserving the stored tags.
+
+        Returns:
+            list[str]: The normalized tags from :func:`normalize_tags`. An
+                empty list is allowed and means "clear the tags".
+
+        Raises:
+            ValueError: When ``value`` is ``None``, or propagated from
+                :func:`normalize_tags` for a blank tag, an over-long tag, or
+                too many tags.
+        """
         if value is None:
             raise ValueError("tags must not be null; send [] to clear them")
         return normalize_tags(value)

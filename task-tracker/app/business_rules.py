@@ -10,6 +10,26 @@ VALID_TRANSITIONS: frozenset[tuple[TaskStatus, TaskStatus]] = frozenset({
 
 
 def validate_status_transition(current: TaskStatus, new: TaskStatus) -> None:
+    """Check that a requested status change is one of the allowed transitions.
+
+    Called by :func:`app.main.update_task` before storage is written, so a
+    rejected transition leaves the stored task unchanged.
+
+    Args:
+        current: The task's currently stored status.
+        new: The status being requested.
+
+    Returns:
+        None: Nothing is returned when the transition is allowed.
+
+    Raises:
+        HTTPException: ``422`` when ``(current, new)`` is not in
+            ``VALID_TRANSITIONS``. Only ``ToDo->InProgress``,
+            ``InProgress->Done`` and ``Done->InProgress`` are allowed; every
+            other pair is rejected, including a same-to-same change such as
+            ``ToDo->ToDo``. The detail message names both statuses and lists
+            the allowed transitions, sorted, as ``From->To`` strings.
+    """
     # Same -> same is invalid. Anything not in VALID_TRANSITIONS is invalid.
     if (current, new) not in VALID_TRANSITIONS:
         allowed = sorted({f"{f.value}->{t.value}" for f, t in VALID_TRANSITIONS})

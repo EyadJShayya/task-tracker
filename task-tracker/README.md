@@ -12,6 +12,8 @@ The Module 1 CRUD surface is complete, and the mid-course project is implemented
 - **Feature 2 — Search + Combined Filters:** substring search over title and description, plus status, priority, assignee and tag filters that combine with AND logic, driven from a frontend filter bar.
 - A drag-and-drop Kanban frontend (`frontend/index.html`) that talks to the API over CORS.
 - A pytest suite covering the API surface (37 tests).
+- **CI:** a GitHub Actions workflow that runs the suite on every push and pull request.
+- **Docker:** a multi-stage `Dockerfile` that runs the API as a non-root user with a built-in health check.
 
 ## Project structure
 
@@ -38,11 +40,16 @@ task-tracker/
 │   └── verify_a.py         # Standalone print-based model validation checks
 ├── docs/
 │   └── midcourse/          # Mid-course project documentation
+├── Dockerfile              # Multi-stage image for the API
+├── .dockerignore
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
+├── CLAUDE.md               # Guidance for Claude Code
 └── README.md
 ```
+
+The CI workflow lives outside this directory, at `.github/workflows/ci.yml` in the repository root — GitHub Actions only reads workflows from there.
 
 `backend/routes/`, `backend/services/` and `backend/storage/` are still empty placeholders — the real logic lives in `app/`. `backend/main.py` only re-exports the app, so `uvicorn backend.main:app` and `uvicorn app.main:app` start the same application.
 
@@ -57,7 +64,7 @@ task-tracker/
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.10+ — or Docker instead, if you only want to run the API (see [Running with Docker](#running-with-docker))
 - A way to serve `frontend/index.html` over HTTP on port **5500** (see [Opening the frontend](#opening-the-frontend))
 
 ## Setup
@@ -143,6 +150,27 @@ http://localhost:8000/docs
 
 **Try it out** works on every endpoint, including the `GET /tasks` query parameters, and it shows you the exact request it sent — no shell-quoting problems.
 
+## Running with Docker
+
+The `Dockerfile` is an alternative to the venv setup above — it packages the API only. No virtual environment, `.env` file or `pip install` is needed on the host.
+
+From the `task-tracker/` project root:
+
+```bash
+docker build -t task-tracker .
+docker run --rm -p 8000:8000 task-tracker
+```
+
+The API is then reachable at `http://localhost:8000` exactly as it is when run with uvicorn directly, including `/docs`.
+
+Notes on what the image is and is not:
+
+- It is a **two-stage build**: the first stage installs `requirements.txt` into a `/opt/venv` virtualenv, the second copies only that venv into a fresh `python:3.11-slim` runtime. No pip cache or build scratch ends up in the final image.
+- Only `app/` is copied in. The tests, docs, `frontend/` and the `backend/` scaffold are **not** in the image, so `python -m pytest` cannot be run inside the container — run the suite on the host or in CI.
+- The container runs as the non-root user `app` (uid 1000), which has no password and no interactive shell.
+- A `HEALTHCHECK` polls `/health` every 30s using the standard library, so no `curl` or `wget` is installed just for that. Check it with `docker ps` — the container reports `healthy` once the check passes.
+- The frontend is still served separately on port 5500 (below). Because the container publishes port 8000 on the host, the board's hardcoded `http://localhost:8000` API base and the CORS allow-list both work unchanged.
+
 ## Opening the frontend
 
 The frontend is a single static file with no build step, but it must be **served over HTTP from port 5500** — the API's CORS allow-list contains only `http://localhost:5500` and `http://127.0.0.1:5500`. Opening `index.html` directly from disk (`file://`) gives the page a `null` origin, so every request to the API will be blocked by the browser.
@@ -170,6 +198,14 @@ python -m tests.verify_a
 ```
 
 Every line should print `PASS`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` (in the repository root, one level above this directory) runs the pytest suite on **every push and every pull request**, on any branch.
+
+The job runs on `ubuntu-latest` with Python 3.11, sets its working directory to `task-tracker/`, installs `requirements.txt` plus `pytest` and `httpx`, and runs `pytest -v`. A failing test fails the build.
+
+The workflow does not build the Docker image, and there is no lint or format step — the suite is the only gate.
 
 ## API endpoints
 
