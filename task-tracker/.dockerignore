@@ -1,0 +1,60 @@
+# Secrets / local config — never enters the build context.
+.env
+.env.*
+
+# Version control
+.git
+.gitignore
+.github
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+wheels/
+
+# Node (not used today; harmless if the frontend ever gains a build step)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Not needed to run the API
+tests/
+docs/
+frontend/
+backend/
+README.md
+CLAUDE.md
+
+# Docker's own files
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+*.log
+.claude/
