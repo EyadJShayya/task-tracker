@@ -23,7 +23,7 @@ python -m pytest
 ## CI evidence
 
 - Workflow file: `.github/workflows/ci.yml`
-- Latest verified green run: CI #5 on `master`, commit `f275d67` (`add AI Assisted Code Review and Technical Notes`)
+- Verified final-project green run: CI #6 on `final-project`, commit `f3306c1` (`add final project documentation and evidence`), completed successfully in 20s.
 - Test command used by CI: `pytest -v`
 - Python version used by CI: `3.11`
 - Shortcut check:
@@ -33,7 +33,6 @@ python -m pytest
   - Python version is explicitly set
   - Runtime and test dependencies are installed before tests run
 
-> Before final submission, this entry will be updated with the latest successful CI run on the `final-project` branch.
 
 ## Docker evidence
 
