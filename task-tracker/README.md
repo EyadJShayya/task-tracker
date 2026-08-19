@@ -2,18 +2,118 @@
 
 A learning-project task tracker: a **FastAPI + Pydantic** REST API plus a single-file static **Kanban board** frontend. Tasks are held in an **in-memory dictionary**, so all data is lost when the server restarts.
 
+## Final Project
+
+Branch reviewed: `final-project`
+
+### What this submission demonstrates
+
+- The existing Task Tracker still runs within the intended course scope.
+- The backend starts locally and `GET /health` returns HTTP 200.
+- The frontend Kanban board loads and the create/edit flow works.
+- The full pytest suite passes.
+- The Docker image builds and runs successfully with `/health` returning HTTP 200.
+- CI runs the pytest suite on push and pull request.
+- AI review, security, and ownership evidence is documented in `docs/`.
+
+### How to run locally
+
+From the `task-tracker/` directory, create and activate a virtual environment and install the runtime dependencies:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Start the API:
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
+
+Verify the backend:
+
+```powershell
+curl.exe -i http://localhost:8000/health
+```
+
+### How to run tests
+
+With the virtual environment activated:
+
+```powershell
+python -m pytest
+```
+
+Final-project baseline result:
+
+```text
+37 passed
+```
+
+### How to run with Docker
+
+Build the image:
+
+```powershell
+docker build -t task-tracker:final .
+```
+
+Run the container:
+
+```powershell
+docker run --rm -d -p 8000:8000 --name tt-final task-tracker:final
+```
+
+Verify the container:
+
+```powershell
+curl.exe -i http://localhost:8000/health
+```
+
+Expected result:
+
+```text
+HTTP/1.1 200 OK
+```
+
+Stop the container when finished:
+
+```powershell
+docker stop tt-final
+```
+
+### Evidence files
+
+- `docs/release-evidence.md`
+- `docs/final-ai-review.md`
+- `docs/ai-playbook.md`
+
+### AI assistance summary
+
+AI helped review documentation, CI, Docker configuration, code quality, and security-related findings.
+
+I verified the work through manual review, the full pytest suite, local backend and frontend checks, Docker build/runtime verification, `/health` checks, and manual inspection of the repository.
+
+AI suggestions were not accepted automatically; findings were reviewed, corrected, downgraded, or rejected when they did not match the actual project behavior.
+
+
 ## Current state
 
-The Module 1 CRUD surface is complete, and the mid-course project is implemented and verified on top of it:
+The Task Tracker is feature-complete for the course scope and is now being prepared as the final-project release.
 
-- Full CRUD for a single `Task` resource, including a `GET /tasks` list endpoint.
-- **Status-transition rules** are enforced on `PATCH`.
-- **Feature 1 — Tags / Labels:** tags stored as a list of strings, validated on create and update, rendered as chips on the board, filterable by exact tag (case-insensitive).
-- **Feature 2 — Search + Combined Filters:** substring search over title and description, plus status, priority, assignee and tag filters that combine with AND logic, driven from a frontend filter bar.
-- A drag-and-drop Kanban frontend (`frontend/index.html`) that talks to the API over CORS.
-- A pytest suite covering the API surface (37 tests).
-- **CI:** a GitHub Actions workflow that runs the suite on every push and pull request.
-- **Docker:** a multi-stage `Dockerfile` that runs the API as a non-root user with a built-in health check.
+- Full CRUD for a single `Task` resource, including `GET /tasks`.
+- Status-transition rules are enforced on `PATCH`.
+- Tags / Labels are supported with validation, display, and case-insensitive filtering.
+- Search and combined filters support title/description search plus status, priority, assignee, and tag filtering with AND logic.
+- The frontend is a drag-and-drop Kanban board served from `frontend/index.html`.
+- Task storage is in memory, so tasks are cleared when the backend process restarts.
+- The full pytest suite contains 37 tests; the final-project baseline completed with all 37 passing.
+- GitHub Actions CI runs the pytest suite on push and pull request.
+- Docker uses a multi-stage build, runs the API as the non-root `app` user, and includes a `/health` health check.
+- Final-project verification confirmed the backend, frontend create/edit flow, tests, Docker build/runtime, and `/health` response all work as expected.
+
 
 ## Project structure
 
@@ -39,14 +139,19 @@ task-tracker/
 │   ├── test_tasks.py       # pytest suite for the API (37 tests)
 │   └── verify_a.py         # Standalone print-based model validation checks
 ├── docs/
-│   ├── decisions.md        # Technical decision notes
-│   └── midcourse/          # Mid-course project documentation
+│   ├── midcourse/          # Mid-course project documentation
+│   ├── decisions.md        # Existing technical decision notes
+│   ├── release-evidence.md # Final-project release verification
+│   ├── final-ai-review.md  # AI review and ownership evidence
+│   ├── ai-playbook.md      # Personal AI coding rules
+│   └── security-review.md  # Security review evidence
 ├── Dockerfile              # Multi-stage image for the API
 ├── .dockerignore
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── CLAUDE.md               # Guidance for Claude Code
+├── AGENTS.md               # Repository-specific AI working guardrails
+├── CLAUDE.md               # Existing Claude Code guidance
 └── README.md
 ```
 
@@ -65,7 +170,7 @@ The CI workflow lives outside this directory, at `.github/workflows/ci.yml` in t
 
 ## Requirements
 
-- Python 3.10+ — or Docker instead, if you only want to run the API (see [Running with Docker](#running-with-docker))
+- Python 3.11+ recommended — CI and Docker use Python 3.11. You can also use Docker instead if you only want to run the API. (see [Running with Docker](#running-with-docker))
 - A way to serve `frontend/index.html` over HTTP on port **5500** (see [Opening the frontend](#opening-the-frontend))
 
 ## Setup
@@ -158,8 +263,8 @@ The `Dockerfile` is an alternative to the venv setup above — it packages the A
 From the `task-tracker/` project root:
 
 ```bash
-docker build -t task-tracker .
-docker run --rm -p 8000:8000 task-tracker
+docker build -t task-tracker:final .
+docker run --rm -d -p 8000:8000 --name tt-final task-tracker:final
 ```
 
 The API is then reachable at `http://localhost:8000` exactly as it is when run with uvicorn directly, including `/docs`.
@@ -178,9 +283,17 @@ The frontend is a single static file with no build step, but it must be **served
 
 1. Start the backend (above) so the API is running on port 8000.
 2. Serve `frontend/index.html` on port 5500. In VS Code, the **Live Server** extension does this on port 5500 by default — right-click `frontend/index.html` → *Open with Live Server*. Any other static file server works too, as long as it listens on port 5500.
-3. Open `http://localhost:5500/frontend/index.html` (the exact path depends on the directory your static server is rooted at).
 
-The board reads `http://localhost:8000` as its API base.
+Or serve the frontend directly with Python:
+
+```powershell
+python -m http.server 5500 --directory frontend
+```
+
+
+1. Open the frontend URL that matches how you served it:
+   - Python command above: `http://localhost:5500`
+   - Live Server: use the URL opened by Live Server
 
 ## Running the tests
 
@@ -245,7 +358,7 @@ CORS is enabled for `GET`, `POST` and `PATCH` from the two port-5500 origins onl
 | `assignee` | `str \| null` | Defaults to `null`. |
 | `tags` | `list[str]` | Defaults to `[]`. See below. |
 | `created_at` | datetime | Set on creation. Read-only. |
-| `updated_at` | datetime | Bumped on every successful update. Read-only. |
+| `updated_at` | datetime | Bumped when a non-empty update is applied. Read-only. |
 
 All models use `extra="forbid"`, so unknown fields are rejected with `422`. This is what prevents a client from setting server-owned fields such as `id` or `created_at`.
 
